@@ -21,13 +21,13 @@ public class SearchController {
     private SearchEngineService searchEngineService;
 
         @GetMapping("/api/search")
-        public List<Map<String, String>> search(@RequestParam("query") String query,
-            @RequestParam(value = "location", required = false, defaultValue = "") String location) {
+        public List<Map<String, Object>> search(@RequestParam("query") String query,
+                    @RequestParam(value = "location", required = false, defaultValue = "") String location) {
         List<WebTree> rankedTrees = searchEngineService.searchAndRank(query, location);
 
-        List<Map<String, String>> results = new ArrayList<>();
+        List<Map<String, Object>> results = new ArrayList<>();
         for (WebTree tree : rankedTrees) {
-            Map<String, String> item = new LinkedHashMap<>();
+            Map<String, Object> item = new LinkedHashMap<>();
             item.put("title", tree.root.webPage.name);
             item.put("url", tree.root.webPage.url);
             item.put("score", String.format("%.1f", tree.getFinalSiteScore()));
