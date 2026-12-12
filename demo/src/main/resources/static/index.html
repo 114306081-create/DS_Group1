@@ -1,307 +1,274 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <title>演唱會搜尋引擎</title>
-    <style>
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-        :root {
-            --bg: #faf0e6;
-            --brown: #3d3314;
-            --brown-hover: #5a4a1c;
-            --accent: #b4532a;
-            --ink: #1e293b;
-            --muted: #64748b;
-            --line: #e2e8f0;
-        }
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
-            background-color: var(--bg);
-            color: var(--ink);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            padding: 60px 20px;
-        }
-        h1 {
-            font-size: 40px;
-            margin-bottom: 8px;
-            color: #0f172a;
-            letter-spacing: 0.02em;
-        }
-        .subtitle {
-            color: var(--muted);
-            margin-bottom: 28px;
-            text-align: center;
-        }
-        .search-container {
-            width: 100%;
-            max-width: 600px;
-            display: flex;
-            gap: 8px;
-        }
-        input[type="text"] {
-            flex: 1;
-            padding: 14px 18px;
-            font-size: 16px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            outline: none;
-            background: #ffffff;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-        input[type="text"]:focus {
-            border-color: var(--brown);
-            box-shadow: 0 0 0 3px rgba(61, 51, 20, 0.2);
-        }
-        input[type="text"].invalid {
-            border-color: #b91c1c;
-            box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.15);
-        }
-        button.go {
-            padding: 0 28px;
-            font-size: 16px;
-            font-weight: 600;
-            background-color: var(--brown);
-            color: white;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        button.go:hover {
-            background-color: var(--brown-hover);
-        }
-        button.go:disabled {
-            opacity: 0.6;
-            cursor: wait;
-        }
-        button:focus-visible {
-            outline: 3px solid var(--accent);
-            outline-offset: 2px;
-        }
-        .field-error {
-            width: 100%;
-            max-width: 600px;
-            min-height: 22px;
-            margin-top: 6px;
-            font-size: 14px;
-            color: #b91c1c;
-        }
-        .examples {
-            width: 100%;
-            max-width: 600px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 32px;
-            font-size: 14px;
-            color: var(--muted);
-        }
-        .examples button {
-            padding: 3px 14px;
-            font-size: 14px;
-            background: transparent;
-            color: var(--brown);
-            border: 1px solid var(--brown);
-            border-radius: 999px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        .examples button:hover {
-            background-color: rgba(61, 51, 20, 0.08);
-        }
-        #results {
-            width: 100%;
-            max-width: 760px;
-            display: flex;
-            flex-direction: column;
-            gap: 16px;
-        }
-        .summary {
-            font-size: 14px;
-            color: var(--muted);
-        }
-        .result-card {
-            display: flex;
-            gap: 18px;
-            align-items: flex-start;
-            background: #ffffff;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-            border: 1px solid var(--line);
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-        .result-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-        }
-        .rank {
-            font-size: 30px;
-            font-weight: 800;
-            line-height: 1.1;
-            min-width: 1.6em;
-            color: var(--accent);
-            font-variant-numeric: tabular-nums;
-        }
-        .info {
-            flex: 1;
-            min-width: 0;
-        }
-        .result-card a {
-            font-size: 18px;
-            font-weight: 600;
-            color: var(--brown);
-            text-decoration: none;
-            display: block;
-            margin-bottom: 6px;
-            overflow-wrap: anywhere;
-        }
-        .result-card a:hover {
-            text-decoration: underline;
-        }
-        .result-card .url {
-            font-size: 13px;
-            color: var(--muted);
-            word-break: break-all;
-        }
-        .status {
-            text-align: center;
-            color: var(--muted);
-            padding: 40px 0;
-        }
-        .spinner {
-            width: 30px;
-            height: 30px;
-            margin: 0 auto 12px;
-            border: 4px solid #e7dccb;
-            border-top-color: var(--brown);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .spinner { animation: none; }
-            .result-card { transition: none; }
-        }
-    </style>
+<meta charset="UTF-8">
+<title>演唱會搜尋引擎</title>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #faf0e6; --paper: #fffaf1; --brown: #3d3314; --brown-hover: #5a4a1c;
+    --accent: #b4532a; --muted: #7a6f5a; --line: #d9ccb4; --ok: #2f6b4f;
+  }
+  body { background-color: var(--bg);
+         background-image:
+           radial-gradient(ellipse 900px 420px at 50% -80px, rgba(180,83,42,.20), transparent 70%),
+           radial-gradient(circle 420px at 6% 95%, rgba(180,83,42,.10), transparent 70%),
+           radial-gradient(circle 380px at 96% 65%, rgba(61,51,20,.07), transparent 70%),
+           radial-gradient(rgba(61,51,20,.08) 1px, transparent 1.6px);
+         background-size: auto, auto, auto, 22px 22px;
+         background-attachment: fixed, fixed, fixed, scroll;
+         font-family: 'Segoe UI','PingFang TC','Noto Sans TC',system-ui,sans-serif; color: #1e293b;
+         min-height: 100vh; padding: 56px 20px; display: flex; flex-direction: column; align-items: center; }
+  h1 { font-size: 38px; color: #0f172a; margin-bottom: 8px; }
+  .sub { color: var(--muted); margin-bottom: 24px; }
+
+  /* 搜尋欄 */
+  .search { width: 100%; max-width: 620px; display: flex; gap: 8px; }
+  .search input { flex: 1; padding: 14px 18px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; outline: none; }
+  .search input:focus { border-color: var(--brown); box-shadow: 0 0 0 3px rgba(61,51,20,.2); }
+  .search input.invalid { border-color: #c0392b; }
+  .search button { padding: 0 24px; font-size: 16px; font-weight: 600; background: var(--brown); color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+  .search button:hover { background: var(--brown-hover); }
+  .search button:disabled { opacity: .6; cursor: wait; }
+  .field-error { min-height: 20px; margin: 6px 0 14px; font-size: 13px; color: #c0392b; width: 100%; max-width: 620px; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 28px; }
+  .examples button { background: #fff; border: 1px solid var(--line); color: var(--brown); border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 14px; }
+  .examples button:hover { border-color: var(--brown); }
+
+  #area { width: 100%; max-width: 780px; }
+  .summary { color: var(--muted); font-size: 14px; margin-bottom: 10px; }
+
+  /* 分類頁籤 */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .tab { border: 1px solid var(--line); background: #fff; color: var(--brown); border-radius: 8px; padding: 7px 14px; font-size: 14px; cursor: pointer; }
+  .tab .n { margin-left: 6px; color: var(--muted); font-size: 12px; }
+  .tab.active { background: var(--brown); color: #fff; border-color: var(--brown); }
+  .tab.active .n { color: #e8dcc0; }
+  .tab:disabled { opacity: .45; cursor: default; }
+
+  /* 票券卡片 */
+  .ticket { display: flex; margin-bottom: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); transition: transform .15s, box-shadow .15s; position: relative; }
+  .ticket:hover { transform: translateY(-2px); box-shadow: 0 5px 12px rgba(0,0,0,.12); }
+  .stub { width: 84px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+          border-right: 2px dashed var(--line); position: relative; color: var(--accent); }
+  .stub .no { font-size: 34px; font-weight: 800; line-height: 1; }
+  .stub .lbl { font-size: 11px; letter-spacing: 2px; color: var(--muted); }
+
+  /* 撕邊缺口 */
+  .stub::before, .stub::after { content: ""; position: absolute; right: -11px; width: 20px; height: 20px; border-radius: 50%;
+                                background: var(--bg); border: 1px solid var(--line); }
+  .stub::before { top: -11px; clip-path: inset(50% 0 0 0); }
+  .stub::after { bottom: -11px; clip-path: inset(0 0 50% 0); }
+  .body { flex: 1; min-width: 0; padding: 16px 18px; }
+  .body a { display: block; font-size: 18px; font-weight: 600; color: var(--brown); text-decoration: none; margin-bottom: 6px; overflow-wrap: anywhere; }
+  .body a:hover { text-decoration: underline; }
+  .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .host { overflow-wrap: anywhere; }
+  .tag { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid; }
+  .tag.official { color: #8a3a18; border-color: #e3b9a3; background: #fbe9df; }
+  .tag.news { color: #1f4f7a; border-color: #b8d1e6; background: #e6f0f8; }
+  .tag.social { color: #6a3a8c; border-color: #d4bde6; background: #f1e8f8; }
+  .tag.other { color: #5b5b5b; border-color: #d6d6d6; background: #f0f0f0; }
+  .date { padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+  .date.soon { background: #e3f1ea; color: var(--ok); }
+  .date.past { background: #ece8df; color: #6b6354; }
+
+  /* 載入：階段文字 + 骨架票券 */
+  .stages { list-style: none; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 6px; }
+  .stages li { color: #a39a86; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .stages li::before { content: "○"; }
+  .stages li.done { color: var(--ok); } .stages li.done::before { content: "✓"; }
+  .stages li.now { color: var(--brown); font-weight: 600; } .stages li.now::before { content: "●"; animation: blink 1s infinite; }
+  .stages-note { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .skeleton { height: 92px; margin-bottom: 14px; border-radius: 10px; border: 1px solid var(--line);
+              background: linear-gradient(90deg, #f3e9d8 25%, #fbf4e6 50%, #f3e9d8 75%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @keyframes blink { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .skeleton, .stages li.now::before { animation: none; } .ticket { transition: none; } }
+
+  /* 首頁：舞台燈光標題 + 等化器動畫 */
+  .hero { position: relative; text-align: center; padding: 8px 0 4px; margin-bottom: 4px; }
+  .hero::before { content: ""; position: absolute; left: 50%; top: -60px; width: 520px; height: 220px; transform: translateX(-50%);
+                  background: radial-gradient(ellipse at center top, rgba(180,83,42,.22), rgba(180,83,42,0) 70%); pointer-events: none; z-index: -1; }
+  .eq { display: inline-flex; align-items: flex-end; gap: 4px; height: 28px; margin-bottom: 10px; }
+  .eq i { width: 5px; background: var(--accent); border-radius: 2px; height: 30%; animation: eq 1s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: .15s; } .eq i:nth-child(3) { animation-delay: .3s; }
+  .eq i:nth-child(4) { animation-delay: .45s; } .eq i:nth-child(5) { animation-delay: .6s; }
+  @keyframes eq { 50% { height: 100%; } }
+  h1 { cursor: pointer; }
+
+  /* 首頁內容 */
+  .home h2 { font-size: 15px; color: var(--muted); font-weight: 600; margin: 0 0 12px; letter-spacing: 1px; }
+  .steps { display: flex; flex-direction: column; gap: 10px; margin-bottom: 30px; }
+  .step { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px;
+          display: grid; grid-template-columns: 36px 1fr; column-gap: 14px; align-items: center; }
+  .step .n { grid-row: 1 / span 2; width: 32px; height: 32px; line-height: 32px; text-align: center; border-radius: 50%;
+             background: var(--accent); color: #fff; font-weight: 700; font-size: 15px; }
+  .step b { display: block; color: var(--brown); font-size: 16px; margin-bottom: 2px; }
+  .step p { font-size: 13px; color: var(--muted); line-height: 1.5; }
+  .history { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 30px; }
+  .history button { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 14px; color: var(--brown); }
+  .history button:hover { border-color: var(--brown); }
+  .history .clear { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 13px; }
+  @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 60%; } }
+
+  .msg { text-align: center; color: var(--muted); padding: 40px 0; }
+</style>
 </head>
+
 <body>
-
-    <h1>演唱會搜尋引擎</h1>
-    <p class="subtitle">輸入歌手或團體名稱，重新排名最有內容的演唱會資訊網站</p>
-
-    <form class="search-container" id="searchForm">
-        <input type="text" id="searchInput" placeholder="例如：aespa、周杰倫" aria-label="搜尋關鍵字" autocomplete="off">
-        <button type="submit" class="go" id="goBtn">搜尋</button>
-    </form>
-    <div class="field-error" id="fieldError" role="alert"></div>
-
-    <div class="examples" id="examples">
-        <span>試試看：</span>
-        <button type="button" data-q="aespa">aespa</button>
-        <button type="button" data-q="周杰倫">周杰倫</button>
-        <button type="button" data-q="五月天">五月天</button>
+    <div class="hero">
+    <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h1 id="title">演唱會搜尋引擎</h1>
+    <p class="sub">輸入歌手名稱，找最有內容的演唱會資訊</p>
     </div>
 
-    <div id="results" aria-live="polite"></div>
+  <form id="f" class="search" novalidate>
+    <input type="text" id="q" placeholder="例如：aespa" autocomplete="off" maxlength="50">
+    <button type="submit" id="go">搜尋</button>
+  </form>
+  <div class="field-error" id="err" aria-live="polite"></div>
+  <div class="examples">
+    <button type="button" data-q="aespa">aespa</button>
+    <button type="button" data-q="周杰倫">周杰倫</button>
+    <button type="button" data-q="告五人">告五人</button>
+  </div>
 
-    <script>
-        const input = document.getElementById('searchInput');
-        const resultsContainer = document.getElementById('results');
-        const fieldError = document.getElementById('fieldError');
-        const goBtn = document.getElementById('goBtn');
+  <div id="area" aria-live="polite"></div>
 
-        // 把文字轉成安全的 HTML，避免標題或網址含有特殊符號時讓版面壞掉
-        function esc(s) {
-            return String(s).replace(/[&<>"']/g, c => ({
-                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-            }[c]));
-        }
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-        function hostOf(url) {
-            try { return new URL(url).hostname.replace(/^www\./, ''); }
-            catch (e) { return url; }
-        }
+// 網站分類
+const OFFICIAL = ['tixcraft.com','kktix.com','kktix.cc','ibon.com.tw', 'livenation.com'];
+const SOCIAL = ['facebook.com','instagram.com','threads.net','threads.com','twitter.com','x.com','youtube.com','youtu.be','tiktok.com','dcard.tw','ptt.cc','weibo.com','line.me','bilibili.com'];
+const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com'];
+const TYPES = { official: '售票網', news: '新聞', social: '社群', other: '其他' };
+function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
+const inList = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
+function classify(url) {
+  const h = hostOf(url);
+  if (inList(h, OFFICIAL)) return 'official';
+  if (inList(h, SOCIAL)) return 'social';
+  if (inList(h, NEWS) || /(^|\.)news\./.test(h) || h.includes('news')) return 'news';
+  return 'other';
+}
 
-        function showStatus(html) {
-            resultsContainer.innerHTML = '<div class="status">' + html + '</div>';
-        }
+//演唱會開賣日期
+const SALE_WORDS = /開賣|預售|售票|購票|搶票|報名|開放購買/;
+const DATE_RE = /(20\d{2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})/;
+function dayDiff(y, m, d) {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  const target = new Date(y, m - 1, d);
+  if (target.getMonth() !== m - 1) return null; // 無效日期
+  return Math.round((target - t) / 86400000);
+}
+function getDateInfo(title) {
+  const m = DATE_RE.exec(title);
+  if (!m) return null;
+  const diff = dayDiff(+m[1], +m[2], +m[3]);
+  if (diff === null) return null;
+  const isSale = SALE_WORDS.test(title);
+  let text;
+  if (isSale) text = diff > 0 ? `${diff} 天後開賣` : diff === 0 ? '今天開賣' : `已開賣 ${-diff} 天`;
+  else text = diff > 0 ? `${diff} 天後演出` : diff === 0 ? '今天演出' : `已結束 ${-diff} 天`;
+  return { text, upcoming: diff >= 0 };
+}
 
-        document.getElementById('searchForm').addEventListener('submit', function (e) {
-            e.preventDefault();
-            doSearch(input.value);
-        });
+// 載入畫面
+const STAGES = [
+  ['搜尋候選網站', 0], ['爬取子頁面', 4000], ['計分排名', 9000], ['進行第二輪搜尋', 14000], ['整理結果', 22000]
+];
+let timers = [];
+function showLoading() {
+  const area = $('#area');
+  area.innerHTML = '<ul class="stages">' + STAGES.map((s, i) => `<li id="st${i}">${s[0]}</li>`).join('') + '</ul>' +
+    '<div class="stages-note">搜尋中</div>' +
+    '<div class="skeleton"></div>'.repeat(4);
+  STAGES.forEach(([, ms], i) => timers.push(setTimeout(() => {
+    for (let j = 0; j < i; j++) { const e = $('#st' + j); if (e) e.className = 'done'; }
+    const e = $('#st' + i); if (e) e.className = 'now';
+  }, ms)));
+}
+function stopLoading() { timers.forEach(clearTimeout); timers = []; }
 
-        document.getElementById('examples').addEventListener('click', function (e) {
-            const q = e.target.dataset.q;
-            if (q) {
-                input.value = q;
-                doSearch(q);
-            }
-        });
+// 搜尋結果
+let items = [], activeTab = 'all', lastQuery = '';
+function render() {
+  const counts = { all: items.length, official: 0, news: 0, social: 0, other: 0 };
+  items.forEach(it => counts[it.type]++);
+  const tabs = [['all', '全部']].concat(Object.entries(TYPES));
+  let html = `<div class="summary">「${esc(lastQuery)}」共 ${items.length} 筆結果，依計分由高到低排序</div><div class="tabs" role="tablist">` +
+    tabs.map(([k, label]) => `<button class="tab${k === activeTab ? ' active' : ''}" data-tab="${k}" role="tab"${counts[k] === 0 ? ' disabled' : ''}>${label}<span class="n">${counts[k]}</span></button>`).join('') + '</div>';
+  const shown = items.filter(it => activeTab === 'all' || it.type === activeTab);
+  html += shown.map(it => {
+    const d = it.date ? `<span class="date ${it.date.upcoming ? 'soon' : 'past'}">${esc(it.date.text)}</span>` : '';
+    return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
+      `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
+      `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${d}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div></div></div>`;
+  }).join('');
+  $('#area').innerHTML = html;
+}
+$('#area').addEventListener('click', e => {
+  const b = e.target.closest('.tab');
+  if (b && !b.disabled) { activeTab = b.dataset.tab; render(); }
+});
 
-        input.addEventListener('input', function () {
-            input.classList.remove('invalid');
-            fieldError.textContent = '';
-        });
+/* ---------- 首頁內容 ---------- */
+const HKEY = 'concertSearchHistory';
+function loadHistory() { try { return JSON.parse(localStorage.getItem(HKEY)) || []; } catch (e) { return []; } }
+function saveHistory(q) {
+  try { localStorage.setItem(HKEY, JSON.stringify([q].concat(loadHistory().filter(x => x !== q)).slice(0, 8))); } catch (e) { /* 無痕模式等情況略過 */ }
+}
+function clearHistory() { try { localStorage.removeItem(HKEY); } catch (e) {} renderHome(); }
+function renderHome() {
+  stopLoading();
+  const hist = loadHistory();
+  let html = '<div class="home">';
+  if (hist.length) {
+    html += '<h2>最近搜尋</h2><div class="history">' +
+      hist.map(h => `<button type="button" data-h="${esc(h)}">${esc(h)}</button>`).join('') +
+      '<button type="button" class="clear" data-clear="1">清除</button></div>';
+  }
+  html += '<h2>怎麼運作</h2><div class="steps">' +
+    '<div class="step"><span class="n">1</span><b>找候選網站</b><p>輸入歌手後，向搜尋服務取得演唱會、售票相關的網頁。</p></div>' +
+    '<div class="step"><span class="n">2</span><b>爬取並計分</b><p>讀取網頁和子頁面，依關鍵字權重計算整站分數。</p></div>' +
+        '<div class="step"><span class="n">3</span><b>擴展再排名</b><p>從高分網站找出新關鍵字，進行第二輪搜尋並重新排序。</p></div></div></div>';
+  $('#area').innerHTML = html;
+}
+$('#area').addEventListener('click', e => {
+  const h = e.target.closest('[data-h]'); if (h) { doSearch(h.dataset.h); return; }
+  if (e.target.closest('[data-clear]')) clearHistory();
+});
+$('#title').addEventListener('click', () => { $('#q').value = ''; $('#err').textContent = ''; renderHome(); });
 
-        function doSearch(raw) {
-            const query = raw.trim();
-
-            if (!query) {
-                input.classList.add('invalid');
-                fieldError.textContent = '請輸入要搜尋的歌手或關鍵字';
-                input.focus();
-                return;
-            }
-
-            goBtn.disabled = true;
-            showStatus('<div class="spinner"></div>正在取得候選網站、爬取子頁面並計分，請稍候…');
-
-            fetch('/api/search?query=' + encodeURIComponent(query))
-                .then(response => {
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    return response.json();
-                })
-                .then(data => {
-                    const entries = data;
-
-                    if (entries.length === 0) {
-                        showStatus('沒有找到結果，換個關鍵字或輸入更完整的名稱試試');
-                        return;
-                    }
-
-                    let html = '<div class="summary">「' + esc(query) + '」共 ' + entries.length + ' 筆結果，依我們的計分由高到低排序</div>';
-                    entries.forEach((item, i) => {
-                        const title = item.title, url = item.url;
-                        html += '<div class="result-card">' +
-                                    '<div class="rank">' + (i + 1) + '</div>' +
-                                    '<div class="info">' +
-                                        '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(title) + '</a>' +
-                                        '<div class="url" title="' + esc(url) + '">' + esc(hostOf(url)) + '</div>' +
-                                    '</div>' +
-                                '</div>';
-                    });
-                    resultsContainer.innerHTML = html;
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    showStatus('搜尋失敗，請確認後端伺服器已啟動後再試一次');
-                })
-                .finally(() => {
-                    goBtn.disabled = false;
-                });
-        }
-    </script>
+//搜尋
+function doSearch(query) {
+  const input = $('#q'), btn = $('#go');
+  query = query.trim();
+  $('#err').textContent = ''; input.classList.remove('invalid');
+  if (!query) { input.classList.add('invalid'); $('#err').textContent = '請輸入要搜尋的歌手或關鍵字'; input.focus(); return; }
+  input.value = query; lastQuery = query; activeTab = 'all';
+  btn.disabled = true; showLoading();
+  fetch('/api/search?query=' + encodeURIComponent(query))
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      stopLoading();
+      const entries = Object.entries(data);
+      if (!entries.length) { $('#area').innerHTML = '<p class="msg">沒有找到結果，換個關鍵字或輸入更完整的名稱試試</p>'; return; }
+            saveHistory(query);
+      items = entries.map(([title, url], i) => ({ rank: i + 1, title, url, type: classify(url), date: getDateInfo(title) }));
+      render();
+    })
+    .catch(err => { stopLoading(); console.error(err); $('#area').innerHTML = '<p class="msg">搜尋失敗，請確認後端伺服器已啟動後再試一次</p>'; })
+    .finally(() => { btn.disabled = false; });
+}
+$('#f').addEventListener('submit', e => { e.preventDefault(); doSearch($('#q').value); });
+renderHome();
+document.querySelectorAll('.examples button').forEach(b => b.addEventListener('click', () => doSearch(b.dataset.q)));
+</script>
 </body>
 </html>

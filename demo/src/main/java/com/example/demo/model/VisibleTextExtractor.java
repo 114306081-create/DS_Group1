@@ -143,7 +143,7 @@ public class VisibleTextExtractor {
                 .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
     }
 
-    // 簡單自我檢查：script 裡的「演唱會」不應該被算進來
+    // script 裡的演唱會不應該被算進來
     public static void main(String[] args) {
         String html = "<html><head><title>aespa 演唱會</title><script>var a='演唱會演唱會';</script></head>"
                 + "<body><h1>售票資訊</h1><p>票價 <b>3800</b></p><!-- 註解演唱會 --></body></html>";
