@@ -34,10 +34,10 @@ public class ShowSchedule {
 
     // 日期前面出現這些字：開賣日、發文日、生日、發行日…，不是演出日
     private static final Pattern NOT_SHOW_BEFORE = Pattern.compile(
-            "開賣|售票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|報名");
+            "開賣|售票|優先|訂票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|會員|membership");
     // 日期後面緊接著這些字 也不是演出日
     private static final Pattern NOT_SHOW_AFTER = Pattern.compile(
-            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記");
+            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership");
 
     // 加分線索：日期附近有這些，才比較像真的演出日期
     private static final Pattern SHOW_WORDS = Pattern.compile(

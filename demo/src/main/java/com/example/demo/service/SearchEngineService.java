@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.example.demo.model.Keywords;
+import com.example.demo.model.WordCounter;
 import com.example.demo.model.WebPage;
 import com.example.demo.model.WebTree;
 
@@ -147,10 +148,11 @@ public class SearchEngineService {
         return trees;
     }
 
-    // 必須提到歌手，而且分數大於 0 (取分規則)
+        // 必須提到歌手、不是多藝人綜合整理網站，而且分數大於 0 (取分規則)
     private List<WebTree> filterAndSort(List<WebTree> trees, String artist) {
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : trees) {
+            tree.penaltyFactor = roundupFactor(tree, artist);
             if (mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 0) {
                 result.add(tree);
             }
@@ -162,13 +164,72 @@ public class SearchEngineService {
     // 標題或內容要包含使用者輸入的每一個詞
     private boolean mentionsArtist(WebTree tree, String artist) {
         WebPage page = tree.root.webPage;
-        String text = ((page.name == null ? "" : page.name) + " " + page.content).toLowerCase();
+        return containsAllTokens((page.name == null ? "" : page.name) + " " + page.content, artist);
+    }
+
+    private boolean containsAllTokens(String text, String artist) {
+        String lower = text.toLowerCase();
         for (String token : artist.toLowerCase().split("\\s+")) {
-            if (!token.isEmpty() && !text.contains(token)) {
+            if (!token.isEmpty() && !lower.contains(token)) {
                 return false;
             }
         }
         return true;
+    }
+
+    // ===== 多藝人綜合整理網站的判斷 =====
+
+    // 標題像「總整理、懶人包、12月演唱會、2027 下半年演唱會…」
+    private static final Pattern ROUNDUP_TITLE = Pattern.compile(
+            "整理|懶人包|一覽|整理|清單|行事曆|月曆|大全|盤點|彙整|合集|列表|時間表|卡司|陣容|必看|推薦"
+            + "|上半年|下半年|年度|\\d{1,2}\\s*月\\s*(份)?\\s*演唱會|20\\d{2}\\s*(年)?\\s*演唱會"
+            + "|concerts? in|concert calendar|tour dates 20|lineup|line-up");
+    // 網址像列表頁：/calendar、/events、/category/、/tag/…
+    private static final Pattern LISTING_URL = Pattern.compile(
+            "/(calendar|events|event-list|concerts|list|schedule|archive|search)/?($|\\?)|/(category|categories|tag|tags)/");
+
+    // 回傳分數倍率：1 = 正常，0.2 / 0.3 = 扣分，0 = 排除
+    private double roundupFactor(WebTree tree, String artist) {
+        WebPage page = tree.root.webPage;
+        String title = page.name == null ? "" : page.name;
+        String content = page.content == null ? "" : page.content.toLowerCase();
+        boolean titleHasArtist = containsAllTokens(title, artist);
+
+        // 規則 1：標題像總整理，而且標題沒有這位藝人 -> 排除
+        // （「aespa 台北演唱會懶人包」標題有藝人，是專門介紹這場的，會保留）
+        if (!titleHasArtist && ROUNDUP_TITLE.matcher(title.toLowerCase()).find()) {
+            System.out.println("排除綜合整理網站（標題）-> " + title);
+            return 0.0;
+        }
+
+        // 規則 2：網址是列表頁，而且標題沒有這位藝人 -> 排除
+        if (!titleHasArtist && LISTING_URL.matcher(page.url.toLowerCase()).find()) {
+            System.out.println("排除綜合整理網站（網址是列表頁）-> " + page.url);
+            return 0.0;
+        }
+
+        // 這位藝人在內文出現幾次
+        int artistCount = Integer.MAX_VALUE;
+        for (String token : artist.toLowerCase().split("\\s+")) {
+            if (!token.isEmpty()) artistCount = Math.min(artistCount, WordCounter.countIn(content, token));
+        }
+        // 「演唱會、concert」在內文出現幾次
+        int concertCount = WordCounter.countIn(content, "演唱會") + WordCounter.countIn(content, "concert");
+
+        // 規則 3：「演唱會」出現的次數遠多於這位藝人 -> 內文在介紹很多場別人的演唱會 (標題有藝人時門檻放寬）
+        int ratio = titleHasArtist ? 8 : 5;
+        if (concertCount >= 10 && concertCount >= Math.max(artistCount, 1) * ratio) {
+            System.out.println("疑似為綜合整理網站，分數打兩折 -> " + title
+                    + "（演唱會 " + concertCount + " 次，藝人 " + artistCount + " 次）");
+            return 0.2;
+        }
+
+        // 規則 4：標題沒有藝人、內文很長，但藝人只被提到幾次 -> 多半是很多藝人的列表
+        if (!titleHasArtist && content.length() > 3000 && artistCount <= 3) {
+            System.out.println("疑似為綜合整理網站，分數打三折 -> " + title + "（藝人只出現 " + artistCount + " 次）");
+            return 0.3;
+        }
+        return 1.0;
     }
 
     // Stage 4 關鍵字萃取器（直接過濾重疊詞、無輔助方法、自動遞補找滿 3 個）

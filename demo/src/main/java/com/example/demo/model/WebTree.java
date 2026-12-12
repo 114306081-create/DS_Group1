@@ -12,6 +12,7 @@ import org.jsoup.select.Elements;
 
 public class WebTree { // 樹狀結構的根節點
     public WebNode root;
+    public double penaltyFactor = 1.0; // 分數倍率：判斷為多藝人綜合整理網站時會調低
 
     // 建立樹狀結構 給定根節點的網頁
     public WebTree(WebPage rootPage) {
@@ -19,7 +20,6 @@ public class WebTree { // 樹狀結構的根節點
     }
 
     // 建立樹狀結構 給定根節點的網頁、最大深度、每個節點的最大子節點數量
-        // 建立樹狀結構：給定最大深度、每個節點最多幾個子節點、用來判斷連結是否相關的關鍵字
     public void buildTree(int maxDepth, int maxChildrenPerNode, List<Keywords> keywords) {
         HashSet<String> visitedUrls = new HashSet<>();
         visitedUrls.add(this.root.webPage.url);
@@ -98,7 +98,7 @@ public class WebTree { // 樹狀結構的根節點
         for (WebNode child : root.children) {
             bestChild = Math.max(bestChild, child.nodeScore);
         }
-        return root.webPage.score + 0.3 * bestChild;
+                return (root.webPage.score + 0.3 * bestChild) * penaltyFactor;
     }
 
     // 印出整棵樹的結構與節點分數
