@@ -143,9 +143,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // 網站分類
-const OFFICIAL = ['tixcraft.com','kktix.com','kktix.cc','ibon.com.tw', 'livenation.com'];
+const OFFICIAL = ['tixcraft','kktix','kktix','ibon', 'livenation'];
 const SOCIAL = ['facebook.com','instagram.com','threads.net','threads.com','twitter.com','x.com','youtube.com','youtu.be','tiktok.com','dcard.tw','ptt.cc','weibo.com','line.me','bilibili.com'];
-const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com'];
+const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com','cosmopolitan.com'];
 const TYPES = { official: '售票網', news: '新聞', social: '社群', other: '其他' };
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
 const inList = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
@@ -206,9 +206,10 @@ function render() {
   const shown = items.filter(it => activeTab === 'all' || it.type === activeTab);
   html += shown.map(it => {
     const d = it.date ? `<span class="date ${it.date.upcoming ? 'soon' : 'past'}">${esc(it.date.text)}</span>` : '';
+    const sc = it.score ? `<span class="date soon" title="整站平均分數">${esc(it.score)} 分</span>` : '';
     return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
       `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
-      `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${d}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div></div></div>`;
+      `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${d}${sc}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div></div></div>`;
   }).join('');
   $('#area').innerHTML = html;
 }
@@ -255,12 +256,15 @@ function doSearch(query) {
   btn.disabled = true; showLoading();
   fetch('/api/search?query=' + encodeURIComponent(query))
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-    .then(data => {
+        .then(data => {
       stopLoading();
-      const entries = Object.entries(data);
-      if (!entries.length) { $('#area').innerHTML = '<p class="msg">沒有找到結果，換個關鍵字或輸入更完整的名稱試試</p>'; return; }
-            saveHistory(query);
-      items = entries.map(([title, url], i) => ({ rank: i + 1, title, url, type: classify(url), date: getDateInfo(title) }));
+      const list = Array.isArray(data)
+        ? data
+        : Object.entries(data).map(([title, url]) => ({ title, url, score: null }));
+      if (!list.length) { $('#area').innerHTML = '<p class="msg">沒有找到結果，換個關鍵字或輸入更完整的名稱試試</p>'; return; }
+      saveHistory(query);
+      items = list.map((r, i) => ({ rank: i + 1, title: r.title, url: r.url, score: r.score,
+                                    type: classify(r.url), date: getDateInfo(r.title) }));
       render();
     })
     .catch(err => { stopLoading(); console.error(err); $('#area').innerHTML = '<p class="msg">搜尋失敗，請確認後端伺服器已啟動後再試一次</p>'; })
