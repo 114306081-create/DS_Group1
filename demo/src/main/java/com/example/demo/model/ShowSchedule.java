@@ -32,22 +32,35 @@ public class ShowSchedule {
     private static final Pattern MONTH_DAY =
             Pattern.compile("(?<![\\d年/.\\-])(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*[日號]");
 
+    // 英文日期：Feb 14, 2027／February 14／Sat, Feb 14（月份在前）
+    private static final Pattern EN_MONTH_DAY = Pattern.compile(
+            "\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(20\\d{2})\\b)?");
+    // 英文日期：14 March 2027／14 Feb（日在前）
+    private static final Pattern EN_DAY_MONTH = Pattern.compile(
+            "\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?(?:,?\\s*(20\\d{2})\\b)?");
+    private static final String MONTHS = "janfebmaraprmayjunjulaugsepoctnovdec";
+
+    // 英文的售票說法
+    private static final String EN_SALE_WORDS = "|presale|pre-sale|on sale|onsale|ticket sale|general sale";
+
     // 日期前面出現這些字：開賣日、發文日、生日、發行日…，不是演出日
     private static final Pattern NOT_SHOW_BEFORE = Pattern.compile(
-            "開賣|售票|優先|訂票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|會員|membership");
+            "開賣|售票|優先|訂票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|會員|membership"
+            + EN_SALE_WORDS);
     // 日期後面緊接著這些字 也不是演出日
     private static final Pattern NOT_SHOW_AFTER = Pattern.compile(
-            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership");
+            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership"
+            + EN_SALE_WORDS);
 
     // 加分線索：日期附近有這些，才比較像真的演出日期
     private static final Pattern SHOW_WORDS = Pattern.compile(
-            "演出|開唱|公演|場次|演唱會|巡演|巡迴|登場|舉行|舉辦|開演|入場|show|live|concert|tour");
+            "演出|開唱|公演|場次|演唱會|巡演|巡迴|登場|舉行|舉辦|開演|入場|show|live|concert|tour|tickets|doors|venue");
     private static final Pattern WEEKDAY = Pattern.compile(
             "[（(]\\s*[一二三四五六日天]\\s*[）)]|週[一二三四五六日]|星期[一二三四五六日天]|\\b(mon|tue|wed|thu|fri|sat|sun)");
     private static final Pattern SHOW_TIME = Pattern.compile("\\d{1,2}\\s*[:：]\\s*\\d{2}|晚上|下午|\\bpm\\b");
     // 地點名稱裡有這些字，就當成場館
     private static final Pattern VENUE_HINT = Pattern.compile(
-            "巨蛋|體育|中心|球場|展覽館|館|zepp|legacy|dome|arena|stadium|hall|garden");
+            "巨蛋|體育|中心|球場|展覽館|館|zepp|legacy|dome|arena|stadium|hall|garden|center|centre|theatre|theater|amphitheater|pavilion|the o2");
 
     private static final int MIN_SCORE = 3;       // 線索分數至少要這麼多才算演出日期
     private static final int MAX_CANDIDATES = 35; // 一頁超過這麼多場通常都是行事曆或總整理 整頁不列
@@ -162,33 +175,46 @@ public class ShowSchedule {
         m = MONTH_DAY.matcher(all);
         while (m.find()) {
             hits.add(new int[] { m.start(), 0, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.end() });        }
+        m = EN_MONTH_DAY.matcher(lower);
+        while (m.find()) {
+            int year = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+            hits.add(new int[] { m.start(), year, MONTHS.indexOf(m.group(1)) / 3 + 1, Integer.parseInt(m.group(2)), m.end() });
+        }
+        m = EN_DAY_MONTH.matcher(lower);
+        while (m.find()) {
+            int year = m.group(3) == null ? 0 : Integer.parseInt(m.group(3));
+            hits.add(new int[] { m.start(), year, MONTHS.indexOf(m.group(2)) / 3 + 1, Integer.parseInt(m.group(1)), m.end() });
+        }
         hits.sort((x, y) -> Integer.compare(x[0], y[0]));
+
+        // 不同格式可能抓到同一段文字（例如「14 Feb 2027」），重疊的只留第一個
+        List<int[]> noOverlap = new ArrayList<>();
+        for (int[] h : hits) {
+            if (noOverlap.isEmpty() || h[0] >= noOverlap.get(noOverlap.size() - 1)[4]) noOverlap.add(h);
+        }
+        hits = noOverlap;
 
         List<LocalDate> dates = new ArrayList<>();
         List<Integer> positions = new ArrayList<>();
         List<Integer> dateEnds = new ArrayList<>(); 
         List<Integer> windowEnds = new ArrayList<>(); // 往後找地點時，最多找到下一個日期之前
-        LocalDate last = null; // 前一個日期，用來推算「1月3日」這種沒寫年份的日期是哪一年
+        LocalDate last = null;   // 前一個日期，用來推算「1月3日」這種沒寫年份的日期是哪一年
+        int lastPos = -1;        // 前一個日期在文字中的位置
         for (int i = 0; i < hits.size(); i++) {
             int[] h = hits.get(i);
             LocalDate d;
             if (h[1] != 0) {
                 d = toDate(h[1], h[2], h[3]);
             } else {
-                d = toDate(last != null ? last.getYear() : today.getYear(), h[2], h[3]);
-                // 比前一個日期早，代表跨年了（例如 2026/12/20 之後的 1月3日）
-                if (d != null && last != null && d.isBefore(last)) d = d.plusYears(1);
-                // 比今天早兩個月以上，代表跨年了（例如 2026/12/20 之後的 1月3日）
-                if (d != null && last == null && d.isBefore(today.minusMonths(2))) d = d.plusYears(1);
+                d = guessYear(all, h[0], h[2], h[3], last, lastPos, today);
             }
             if (d == null) continue;
             last = d;
-            if (!isExcludedBefore(lower, h[0])) {
-                dates.add(d);
-                positions.add(h[0]);
-                dateEnds.add(h[4]);
-                windowEnds.add(i + 1 < hits.size() ? hits.get(i + 1)[0] : all.length());
-            }
+            lastPos = h[0];
+            dates.add(d);
+            positions.add(h[0]);
+            dateEnds.add(h[4]);
+            windowEnds.add(i + 1 < hits.size() ? hits.get(i + 1)[0] : all.length());
         }
 
         // 每個日期配上離它最近的地點，同一天同一個地點只留一筆
@@ -196,7 +222,13 @@ public class ShowSchedule {
         for (int i = 0; i < dates.size(); i++) {
             LocalDate d = dates.get(i);
             // 只要一年前到兩年後之間的日期，排除版權年份或很久以前的新聞
-            if (d.isBefore(today.minusYears(1)) || d.isAfter(today.plusYears(2))) continue;
+            if (d.isBefore(today.minusYears(1)) || d.getYear() > today.getYear() + 1) continue;
+            // 日期「後面」（到下一個日期之前）就有地點 -> 這是一筆「日期 + 場地」的場次，
+            // 前面的售票字是上一筆或按鈕的文字，不算；後面沒有地點，前面又離售票字最近，才當成開賣日
+            String afterText = lower.substring(dateEnds.get(i), Math.min(windowEnds.get(i), dateEnds.get(i) + 60));
+            boolean placeAfter = firstPlaceIndex(afterText) >= 0 || VENUE_HINT.matcher(afterText).find();
+            if (!placeAfter && isExcludedBefore(lower, positions.get(i))) continue;
+
             String place = findPlace(lower, positions.get(i), windowEnds.get(i));
             // 日期附近的線索不夠，就不當成演出日期
             if (showScore(lower, positions.get(i), dateEnds.get(i), windowEnds.get(i), place) < MIN_SCORE) continue;
@@ -256,10 +288,21 @@ public class ShowSchedule {
         return bestBefore;
     }
 
-        // 日期前面 12 個字內有「開賣、生日、記者…」等字 -> 不是演出日
+    // 看日期前面 20 個字：離日期最近的是「售票、記者…」這類字，就不是演出日；
+    // 「演出、場次、show…」這類字離日期更近，就還是演出日
     private static boolean isExcludedBefore(String lower, int pos) {
-        String before = lower.substring(Math.max(0, pos - 30), pos);
-        return NOT_SHOW_BEFORE.matcher(before).find();
+        String before = lower.substring(Math.max(0, pos - 20), pos);
+        int lastBad = lastMatchEnd(NOT_SHOW_BEFORE, before);
+        if (lastBad < 0) return false;
+        return lastBad > lastMatchEnd(SHOW_WORDS, before);
+    }
+
+    // 最後一次出現的結束位置（越大代表越靠近日期），沒出現回傳 -1
+    private static int lastMatchEnd(Pattern p, String text) {
+        Matcher m = p.matcher(text);
+        int end = -1;
+        while (m.find()) end = m.end();
+        return end;
     }
 
     // 文字中第一個出現的地點（場館或城市）的位置，沒有就回傳 -1
@@ -287,6 +330,10 @@ public class ShowSchedule {
         }
 
         int score = 0;
+        String rawAfter = lower.substring(end, Math.max(end, Math.min(nextDatePos, end + 40)));
+        if (VENUE_HINT.matcher(rawAfter).find() && !VENUE_HINT.matcher(place.toLowerCase()).find()) {
+            score += 1; // 日期後面有 Arena、Stadium、Hall 這類場館字，但清單裡沒有這個場館
+        }
         if (COUNTRIES.containsValue(place)) {
             score += 1;                                       
         } else if (!place.isEmpty()) {
@@ -294,10 +341,46 @@ public class ShowSchedule {
         }
         String after = lower.substring(end, Math.max(end, Math.min(nextDatePos, end + 15)));
         if (SHOW_TIME.matcher(after).find()) score += 2;
-        if (WEEKDAY.matcher(after.substring(0, Math.min(after.length(), 6))).find()) score += 1;
+        String justBefore = lower.substring(Math.max(0, pos - 6), pos); // 英文常把星期寫在前面：Sat, Feb 14
+        if (WEEKDAY.matcher(after.substring(0, Math.min(after.length(), 6))).find()
+                || WEEKDAY.matcher(justBefore).find()) score += 1;
         String before = lower.substring(Math.max(0, pos - 20), pos);
         if (SHOW_WORDS.matcher(before).find() || SHOW_WORDS.matcher(after).find()) score += 2;
         return score;
+    }
+
+    // 單獨寫出來的年份，例如「2026 巡迴演唱會」「2026年 演出場次」，不含「2026年12月20日」這種完整日期裡的年份
+    private static final Pattern LONE_YEAR = Pattern.compile("(?<!\\d)(20\\d{2})(?!\\d)(?!\\s*[年/.\\-]\\s*\\d)");
+
+    // 推算沒寫年份的日期（「9月20日」「Sep 20」）是哪一年，依序：
+    //   1. 日期前面 100 字內有單獨寫出的年份，而且比前一個日期更靠近 -> 用那個年份
+    //   2. 有前一個日期 -> 用它的年份；只有「12月 -> 1月」這種明顯跨年才 +1 年
+    //   3. 都沒有 -> 選離今天最近的那一年（12 月看到「1月3日」是明年，看到「9月20日」是今年）
+    private static LocalDate guessYear(String text, int pos, int month, int day,
+                                       LocalDate last, int lastPos, LocalDate today) {
+        Matcher y = LONE_YEAR.matcher(text.substring(Math.max(0, pos - 100), pos));
+        int yearPos = -1, year = 0;
+        while (y.find()) { yearPos = Math.max(0, pos - 100) + y.start(); year = Integer.parseInt(y.group(1)); }
+        if (yearPos > lastPos) {
+            return toDate(year, month, day);
+        }
+
+        if (last != null) {
+            LocalDate d = toDate(last.getYear(), month, day);
+            // 月份往回跳很多（例如 12月 -> 1月）才算跨年；只差一點點多半是網頁沒照順序寫
+            if (d != null && last.getMonthValue() - month >= 6) d = d.plusYears(1);
+            return d;
+        }
+
+        LocalDate best = null;
+        for (int yr = today.getYear() - 1; yr <= today.getYear() + 1; yr++) {
+            LocalDate d = toDate(yr, month, day);
+            if (d == null) continue;
+            if (best == null || Math.abs(d.toEpochDay() - today.toEpochDay()) < Math.abs(best.toEpochDay() - today.toEpochDay())) {
+                best = d;
+            }
+        }
+        return best;
     }
 
     private static LocalDate toDate(int y, int mo, int d) {

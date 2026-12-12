@@ -153,7 +153,7 @@ public class SearchEngineService {
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : trees) {
             tree.penaltyFactor = roundupFactor(tree, artist);
-            if (mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 0) {
+            if (mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 150) {
                 result.add(tree);
             }
         }

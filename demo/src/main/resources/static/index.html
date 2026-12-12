@@ -135,12 +135,16 @@
   .history .clear { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 60%; } }
 
-/* 每個搜尋結果下方的場次列表 */
-  .shows { list-style: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
-           display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--brown); }
-  .shows li::before { content: "●"; color: var(--accent); font-size: 10px; margin-right: 8px; vertical-align: 2px; }
-  .shows li.past { color: #a39a86; }
-  .shows li.past::before { color: #c9bfa9; }
+/* 搜尋結果上方的「系統推測」場次區塊 */
+  .guess { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px;
+           padding: 14px 18px; margin-bottom: 16px; }
+  .guess h3 { font-size: 15px; color: var(--brown); margin-bottom: 8px; }
+  .guess ul { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--brown); }
+  .guess li::before { content: "●"; color: var(--accent); font-size: 10px; margin-right: 8px; vertical-align: 2px; }
+  .guess li.past { color: #a39a86; }
+  .guess li.past::before { color: #c9bfa9; }
+  .guess .src { color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .guess .note { margin-top: 8px; font-size: 12px; color: var(--muted); }
   .msg { text-align: center; color: var(--muted); padding: 40px 0; }
 </style>
 </head>
@@ -203,18 +207,46 @@ function showLoading() {
 }
 function stopLoading() { timers.forEach(clearTimeout); timers = []; }
 
-// 場次列表：「這場演唱會會在 20XX年X月XX日 在 OOO 舉行」，已過的場次改成灰色
-function renderShows(shows) {
-  if (!shows || !shows.length) return '';
+// 系統推測：同一個日期至少被 MIN_SITES 個不同網站提到，才列進「系統推測」區塊
+const MIN_SITES = 5;
+function guessShows(items) {
+  const byDate = {};   // 日期 -> { sites: 提到這天的網站, places: 各地點被提到幾次 }
+  items.forEach(it => (it.shows || []).forEach(s => {
+    const g = byDate[s.date] || (byDate[s.date] = { sites: new Set(), places: {} });
+    g.sites.add(it.url);   // 同一個網站寫很多次只算 1 次
+    if (s.place) g.places[s.place] = (g.places[s.place] || 0) + 1;
+  }));
+  // 同一個月日出現在不同年份（例如 2026-09-20 和 2028-09-20），多半是年份推錯：
+  // 只留最多網站提到的那一年；一樣多的話分不出哪個對，全部刪掉
+  const bestYear = {};   // "09-20" -> { date: 最多網站的那天, count: 網站數, tie: 是否平手 }
+  Object.entries(byDate).forEach(([date, g]) => {
+    const md = date.slice(5), n = g.sites.size, b = bestYear[md];
+    if (!b || n > b.count) bestYear[md] = { date, count: n, tie: false };
+    else if (n === b.count) b.tie = true;
+  });
+  return Object.entries(byDate)
+    .filter(([date]) => { const b = bestYear[date.slice(5)]; return b.date === date && !b.tie; })
+    .filter(([, g]) => g.sites.size >= MIN_SITES)
+    .map(([date, g]) => {
+      // 地點取最多網站寫的那個；一樣多時取比較長的名稱（「臺北小巨蛋」優先於「台北」）
+      const place = Object.entries(g.places)
+        .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]?.[0] || '';
+      return { date, place, count: g.sites.size };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+function renderGuess(items) {
+  const list = guessShows(items);
+  if (!list.length) return '';
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  return '<ul class="shows">' + shows.map(s => {
+  return '<div class="guess"><h3>系統推測：</h3><ul>' + list.map(s => {
     const [y, m, d] = s.date.split('-').map(Number);
     const past = new Date(y, m - 1, d) < today;
     const where = s.place ? ` 在 ${esc(s.place)}` : '';
     const text = past ? `這場演唱會已於 ${y}年${m}月${d}日${where} 舉行`
-                      : `這場演唱會會在 ${y}年${m}月${d}日${where} 舉行`;
-    return `<li class="${past ? 'past' : ''}">${text}</li>`;
-  }).join('') + '</ul>';
+                      : `這場演唱會將於 ${y}年${m}月${d}日${where} 舉行`;
+    return `<li class="${past ? 'past' : ''}">${text}<span class="src">（${s.count} 個網站提到）</span></li>`;
+  }).join('') + `</ul><div class="note">由 ${MIN_SITES} 個以上網站都提到的日期推測，實際場次請以官方公告為準</div></div>`;
 }
 
 // 搜尋結果
@@ -223,14 +255,15 @@ function render() {
   const counts = { all: items.length, official: 0, news: 0, social: 0, other: 0 };
   items.forEach(it => counts[it.type]++);
   const tabs = [['all', '全部']].concat(Object.entries(TYPES));
-  let html = `<div class="summary">「${esc(lastQuery)}」共 ${items.length} 筆結果，依計分由高到低排序</div><div class="tabs" role="tablist">` +
+  let html = renderGuess(items) + `<div class="summary">「${esc(lastQuery)}」共 ${items.length} 筆結果，依計分由高到低排序</div><div class="tabs" role="tablist">` +
     tabs.map(([k, label]) => `<button class="tab${k === activeTab ? ' active' : ''}" data-tab="${k}" role="tab"${counts[k] === 0 ? ' disabled' : ''}>${label}<span class="n">${counts[k]}</span></button>`).join('') + '</div>';
   const shown = items.filter(it => activeTab === 'all' || it.type === activeTab);
   html += shown.map(it => {
     const sc = it.score ? `<span class="date soon" title="整站分數">${esc(it.score)} 分</span>` : '';
-        return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
-        `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
-        `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${sc}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div>${renderShows(it.shows)}</div></div>`;    }).join('');
+    return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
+      `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
+      `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${sc}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div></div></div>`;
+  }).join('');
   $('#area').innerHTML = html;
 }
 $('#area').addEventListener('click', e => {
