@@ -47,18 +47,24 @@ public class SearchEngineService {
         "https", "http", "www", "com", "html");
 
 
-           public List<WebTree> searchAndRank(String searchKeyword) {
+           public List<WebTree> searchAndRank(String searchKeyword, String location) {
         String rawQuery = searchKeyword == null ? "" : searchKeyword.trim();
         if (rawQuery.isEmpty()) {
             return new ArrayList<>();
         }
 
+        String loc = location == null ? "" : location.trim();
+        String searchBase = loc.isEmpty() ? rawQuery : rawQuery + " " + loc;
+
         ArrayList<Keywords> keywords = initDefaultKeywords();
         keywords.add(new Keywords(rawQuery, 200.0));
+        if (!loc.isEmpty()) {
+            keywords.add(new Keywords(loc, 80.0));
+        }
 
         // 第一輪
         System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
-        List<WebTree> firstRound = runStage3Analysis(rawQuery, keywords);
+        List<WebTree> firstRound = runStage3Analysis(searchBase, keywords);
         List<WebTree> firstRanked = filterAndSort(firstRound, rawQuery);
         if (firstRanked.isEmpty()) {
             return firstRanked;
@@ -74,7 +80,7 @@ public class SearchEngineService {
 
         // 新詞全部拿來計分，但搜尋字串只加最可靠的 1 個
         keywords.addAll(relativeKeywords);
-        String expandedQuery = rawQuery + " " + relativeKeywords.get(0).name;
+        String expandedQuery = searchBase + " " + relativeKeywords.get(0).name;
 
         // 第二輪
         System.out.println("====== 第二輪迭代分析開始 (Stage 4 Iterative Stage 3) ======");

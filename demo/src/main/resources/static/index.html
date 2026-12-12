@@ -24,7 +24,13 @@
   .sub { color: var(--muted); margin-bottom: 24px; }
 
   /* 搜尋欄 */
-  .search { width: 100%; max-width: 620px; display: flex; gap: 8px; }
+  .search { width: 100%; max-width: 620px; display: flex; gap: 8px; align-items: flex-end; }
+  .field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+  .field:first-child { flex: 1.4; }
+  .field label { font-weight: 700; font-size: 14px; color: var(--brown); }
+  .field input { width: 100%; }
+  .search button { height: 50px; }
+  @media (max-width: 560px) { .search { flex-direction: column; align-items: stretch; } }
   .search input { flex: 1; padding: 14px 18px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; outline: none; }
   .search input:focus { border-color: var(--brown); box-shadow: 0 0 0 3px rgba(61,51,20,.2); }
   .search input.invalid { border-color: #c0392b; }
@@ -32,9 +38,25 @@
   .search button:hover { background: var(--brown-hover); }
   .search button:disabled { opacity: .6; cursor: wait; }
   .field-error { min-height: 20px; margin: 6px 0 14px; font-size: 13px; color: #c0392b; width: 100%; max-width: 620px; }
-  .examples { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 28px; }
-  .examples button { background: #fff; border: 1px solid var(--line); color: var(--brown); border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 14px; }
-  .examples button:hover { border-color: var(--brown); }
+
+  .examples { width: 100%; max-width: 1060px; margin-top: 36px; padding-top: 22px; border-top: 1px dashed var(--line);
+              display: flex; flex-direction: column; gap: 22px; }
+  .ex-row { display: flex; flex-direction: column; gap: 10px; }
+  .ex-head { display: flex; align-items: center; justify-content: space-between; }
+  .ex-label { font-weight: 700; font-size: 18px; color: var(--brown); }
+  .ex-nav { display: flex; gap: 6px; }
+  .ex-arrow { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff;
+              color: var(--brown); font-size: 18px; line-height: 1; cursor: pointer; }
+  .ex-arrow:hover { border-color: var(--brown); }
+  .ex-list { display: flex; gap: 12px; overflow-x: auto; padding: 4px 2px 10px;
+             scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .ex-list button { flex: none; width: 140px; height: 140px; border: 0; border-radius: 14px; background: #3e2117;
+                    color: #fff; font-size: 16px; font-weight: 700; padding: 10px; line-height: 1.3; cursor: pointer;
+                    scroll-snap-align: start; box-shadow: 0 2px 6px rgba(0,0,0,.12); transition: transform .15s, background .15s; }
+  .ex-list button:hover { background: #5a3324; transform: translateY(-3px); }
+  .ex-list button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (max-width: 560px) { .ex-list button { width: 116px; height: 116px; font-size: 15px; } }
+  @media (prefers-reduced-motion: reduce) { .ex-list button { transition: none; } }
 
   #area { width: 100%; max-width: 780px; }
   .summary { color: var(--muted); font-size: 14px; margin-bottom: 10px; }
@@ -73,7 +95,6 @@
   .tag.other { color: #5b5b5b; border-color: #d6d6d6; background: #f0f0f0; }
   .date { padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; }
   .date.soon { background: #e3f1ea; color: var(--ok); }
-  .date.past { background: #ece8df; color: #6b6354; }
 
   /* 載入：階段文字 + 骨架票券 */
   .stages { list-style: none; margin: 4px 0 18px; display: flex; flex-direction: column; gap: 6px; }
@@ -114,6 +135,12 @@
   .history .clear { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .eq i { animation: none; height: 60%; } }
 
+/* 每個搜尋結果下方的場次列表 */
+  .shows { list-style: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+           display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--brown); }
+  .shows li::before { content: "●"; color: var(--accent); font-size: 10px; margin-right: 8px; vertical-align: 2px; }
+  .shows li.past { color: #a39a86; }
+  .shows li.past::before { color: #c9bfa9; }
   .msg { text-align: center; color: var(--muted); padding: 40px 0; }
 </style>
 </head>
@@ -125,27 +152,29 @@
     <p class="sub">輸入歌手名稱，找最有內容的演唱會資訊</p>
     </div>
 
-  <form id="f" class="search" novalidate>
-    <input type="text" id="q" placeholder="例如：aespa" autocomplete="off" maxlength="50">
+<form id="f" class="search" novalidate>
+    <div class="field">
+      <label for="q">請輸入藝人名稱</label>
+      <input type="text" id="q" placeholder="例如：aespa" autocomplete="off" maxlength="50">
+    </div>
+    <div class="field">
+      <label for="loc">請輸入地名（選填）</label>
+      <input type="text" id="loc" placeholder="例如：台北" autocomplete="off" maxlength="20">
+    </div>
     <button type="submit" id="go">搜尋</button>
   </form>
   <div class="field-error" id="err" aria-live="polite"></div>
-  <div class="examples">
-    <button type="button" data-q="aespa">aespa</button>
-    <button type="button" data-q="周杰倫">周杰倫</button>
-    <button type="button" data-q="告五人">告五人</button>
-  </div>
 
   <div id="area" aria-live="polite"></div>
-
+  <div class="examples" id="examples"></div>
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // 網站分類
-const OFFICIAL = ['tixcraft','kktix','kktix','ibon', 'livenation'];
+const OFFICIAL = ['tixcraft.com', 'kktix.com', 'kktix.cc', 'ibon.com.tw', 'livenation.com', 'livenation.com.tw'];
 const SOCIAL = ['facebook.com','instagram.com','threads.net','threads.com','twitter.com','x.com','youtube.com','youtu.be','tiktok.com','dcard.tw','ptt.cc','weibo.com','line.me','bilibili.com'];
-const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com','cosmopolitan.com'];
+const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com','cosmopolitan.com','storm.mg', 'cool-style.com.tw'];
 const TYPES = { official: '售票網', news: '新聞', social: '社群', other: '其他' };
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
 const inList = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
@@ -155,27 +184,6 @@ function classify(url) {
   if (inList(h, SOCIAL)) return 'social';
   if (inList(h, NEWS) || /(^|\.)news\./.test(h) || h.includes('news')) return 'news';
   return 'other';
-}
-
-//演唱會開賣日期
-const SALE_WORDS = /開賣|預售|售票|購票|搶票|報名|開放購買/;
-const DATE_RE = /(20\d{2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})/;
-function dayDiff(y, m, d) {
-  const t = new Date(); t.setHours(0, 0, 0, 0);
-  const target = new Date(y, m - 1, d);
-  if (target.getMonth() !== m - 1) return null; // 無效日期
-  return Math.round((target - t) / 86400000);
-}
-function getDateInfo(title) {
-  const m = DATE_RE.exec(title);
-  if (!m) return null;
-  const diff = dayDiff(+m[1], +m[2], +m[3]);
-  if (diff === null) return null;
-  const isSale = SALE_WORDS.test(title);
-  let text;
-  if (isSale) text = diff > 0 ? `${diff} 天後開賣` : diff === 0 ? '今天開賣' : `已開賣 ${-diff} 天`;
-  else text = diff > 0 ? `${diff} 天後演出` : diff === 0 ? '今天演出' : `已結束 ${-diff} 天`;
-  return { text, upcoming: diff >= 0 };
 }
 
 // 載入畫面
@@ -195,6 +203,20 @@ function showLoading() {
 }
 function stopLoading() { timers.forEach(clearTimeout); timers = []; }
 
+// 場次列表：「這場演唱會會在 20XX年X月XX日 在 OOO 舉行」，已過的場次改成灰色
+function renderShows(shows) {
+  if (!shows || !shows.length) return '';
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return '<ul class="shows">' + shows.map(s => {
+    const [y, m, d] = s.date.split('-').map(Number);
+    const past = new Date(y, m - 1, d) < today;
+    const where = s.place ? ` 在 ${esc(s.place)}` : '';
+    const text = past ? `這場演唱會已於 ${y}年${m}月${d}日${where} 舉行`
+                      : `這場演唱會會在 ${y}年${m}月${d}日${where} 舉行`;
+    return `<li class="${past ? 'past' : ''}">${text}</li>`;
+  }).join('') + '</ul>';
+}
+
 // 搜尋結果
 let items = [], activeTab = 'all', lastQuery = '';
 function render() {
@@ -205,12 +227,10 @@ function render() {
     tabs.map(([k, label]) => `<button class="tab${k === activeTab ? ' active' : ''}" data-tab="${k}" role="tab"${counts[k] === 0 ? ' disabled' : ''}>${label}<span class="n">${counts[k]}</span></button>`).join('') + '</div>';
   const shown = items.filter(it => activeTab === 'all' || it.type === activeTab);
   html += shown.map(it => {
-    const d = it.date ? `<span class="date ${it.date.upcoming ? 'soon' : 'past'}">${esc(it.date.text)}</span>` : '';
-    const sc = it.score ? `<span class="date soon" title="整站平均分數">${esc(it.score)} 分</span>` : '';
-    return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
-      `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
-      `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${d}${sc}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div></div></div>`;
-  }).join('');
+    const sc = it.score ? `<span class="date soon" title="整站分數">${esc(it.score)} 分</span>` : '';
+        return `<div class="ticket"><div class="stub"><span class="no">${it.rank}</span><span class="lbl">NO.</span></div>` +
+        `<div class="body"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>` +
+        `<div class="meta"><span class="tag ${it.type}">${TYPES[it.type]}</span>${sc}<span class="host" title="${esc(it.url)}">${esc(hostOf(it.url))}</span></div>${renderShows(it.shows)}</div></div>`;    }).join('');
   $('#area').innerHTML = html;
 }
 $('#area').addEventListener('click', e => {
@@ -241,20 +261,22 @@ function renderHome() {
   $('#area').innerHTML = html;
 }
 $('#area').addEventListener('click', e => {
-  const h = e.target.closest('[data-h]'); if (h) { doSearch(h.dataset.h); return; }
-  if (e.target.closest('[data-clear]')) clearHistory();
+  const h = e.target.closest('[data-h]');
+  if (h) { const [artist, loc = ''] = h.dataset.h.split('｜'); doSearch(artist, loc); return; }if (e.target.closest('[data-clear]')) clearHistory();
 });
-$('#title').addEventListener('click', () => { $('#q').value = ''; $('#err').textContent = ''; renderHome(); });
-
+$('#title').addEventListener('click', () => { $('#q').value = ''; $('#loc').value = ''; $('#err').textContent = ''; renderHome(); });
 //搜尋
-function doSearch(query) {
-  const input = $('#q'), btn = $('#go');
+function doSearch(query, location = '') {
+  const input = $('#q'), locInput = $('#loc'), btn = $('#go');
   query = query.trim();
+  location = (location || '').trim();
   $('#err').textContent = ''; input.classList.remove('invalid');
-  if (!query) { input.classList.add('invalid'); $('#err').textContent = '請輸入要搜尋的歌手或關鍵字'; input.focus(); return; }
-  input.value = query; lastQuery = query; activeTab = 'all';
+  if (!query) { input.classList.add('invalid'); $('#err').textContent = '請輸入藝人名稱'; input.focus(); return; }
+  input.value = query; locInput.value = location;
+  lastQuery = location ? query + '｜' + location : query;   // 例如「aespa｜台北」
+  activeTab = 'all';
   btn.disabled = true; showLoading();
-  fetch('/api/search?query=' + encodeURIComponent(query))
+  fetch('/api/search?query=' + encodeURIComponent(query) + '&location=' + encodeURIComponent(location))
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
         .then(data => {
       stopLoading();
@@ -262,17 +284,39 @@ function doSearch(query) {
         ? data
         : Object.entries(data).map(([title, url]) => ({ title, url, score: null }));
       if (!list.length) { $('#area').innerHTML = '<p class="msg">沒有找到結果，換個關鍵字或輸入更完整的名稱試試</p>'; return; }
-      saveHistory(query);
+      saveHistory(lastQuery);
       items = list.map((r, i) => ({ rank: i + 1, title: r.title, url: r.url, score: r.score,
-                                    type: classify(r.url), date: getDateInfo(r.title) }));
+            type: classify(r.url), shows: r.shows || [] }));
       render();
     })
     .catch(err => { stopLoading(); console.error(err); $('#area').innerHTML = '<p class="msg">搜尋失敗，請確認後端伺服器已啟動後再試一次</p>'; })
     .finally(() => { btn.disabled = false; });
 }
-$('#f').addEventListener('submit', e => { e.preventDefault(); doSearch($('#q').value); });
+$('#f').addEventListener('submit', e => { e.preventDefault(); doSearch($('#q').value, $('#loc').value); });
 renderHome();
-document.querySelectorAll('.examples button').forEach(b => b.addEventListener('click', () => doSearch(b.dataset.q)));
+
+// 範例藝人
+const EXAMPLES = {
+  '華語藝人': ['周杰倫', '五月天', '告五人', '蔡依林', '林俊傑', '鄧紫棋', '張惠妹', '宇宙人', '田馥甄', '林宥嘉'],
+  '日韓藝人': ['aespa', 'NCT', 'BOYNEXTDOOR', 'BTS', 'TOMORROW X TOGETHER', 'IVE', 'Stray Kids', 'LE SSERAFIM', 'YOASOBI', 'Ado'],
+  '歐美藝人': ['Taylor Swift', 'beabadoobee', 'Sabrina Carpenter', 'Bruno Mars', 'Billie Eilish', 'Olivia Rodrigo', 'PinkPantheress', 'Maroon 5', 'Tate McRae', 'The Weeknd']
+};
+$('#examples').innerHTML = Object.entries(EXAMPLES).map(([label, names]) =>
+  `<div class="ex-row"><div class="ex-head"><span class="ex-label">${label}</span>` +
+  '<span class="ex-nav"><button type="button" class="ex-arrow" data-dir="-1" aria-label="往左看更多">‹</button>' +
+  '<button type="button" class="ex-arrow" data-dir="1" aria-label="往右看更多">›</button></span></div><div class="ex-list">' +
+  names.map(n => `<button type="button" data-q="${esc(n)}">${esc(n)}</button>`).join('') +
+  '</div></div>').join('');
+$('#examples').addEventListener('click', e => {
+  const arrow = e.target.closest('.ex-arrow');
+  if (arrow) {   // 左右箭頭
+    const list = arrow.closest('.ex-row').querySelector('.ex-list');
+    list.scrollBy({ left: arrow.dataset.dir * list.clientWidth * 0.8, behavior: 'smooth' });
+    return;
+  }
+  const b = e.target.closest('[data-q]');
+  if (b) { window.scrollTo({ top: 0, behavior: 'smooth' }); doSearch(b.dataset.q, $('#loc').value); }
+});
 </script>
 </body>
 </html>
