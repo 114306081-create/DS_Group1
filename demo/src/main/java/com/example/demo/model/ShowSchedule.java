@@ -31,9 +31,26 @@ public class ShowSchedule {
     // 12月20日（沒寫年份）
     private static final Pattern MONTH_DAY =
             Pattern.compile("(?<![\\d年/.\\-])(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*[日號]");
-    // 這些字代表是開賣日或發文日，不是演出日
-    private static final Pattern NOT_SHOW_DATE =
-            Pattern.compile("開賣|售票|預售|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止");
+
+    // 日期前面出現這些字：開賣日、發文日、生日、發行日…，不是演出日
+    private static final Pattern NOT_SHOW_BEFORE = Pattern.compile(
+            "開賣|售票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|報名");
+    // 日期後面緊接著這些字 也不是演出日
+    private static final Pattern NOT_SHOW_AFTER = Pattern.compile(
+            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記");
+
+    // 加分線索：日期附近有這些，才比較像真的演出日期
+    private static final Pattern SHOW_WORDS = Pattern.compile(
+            "演出|開唱|公演|場次|演唱會|巡演|巡迴|登場|舉行|舉辦|開演|入場|show|live|concert|tour");
+    private static final Pattern WEEKDAY = Pattern.compile(
+            "[（(]\\s*[一二三四五六日天]\\s*[）)]|週[一二三四五六日]|星期[一二三四五六日天]|\\b(mon|tue|wed|thu|fri|sat|sun)");
+    private static final Pattern SHOW_TIME = Pattern.compile("\\d{1,2}\\s*[:：]\\s*\\d{2}|晚上|下午|\\bpm\\b");
+    // 地點名稱裡有這些字，就當成場館
+    private static final Pattern VENUE_HINT = Pattern.compile(
+            "巨蛋|體育|中心|球場|展覽館|館|zepp|legacy|dome|arena|stadium|hall|garden");
+
+    private static final int MIN_SCORE = 3;       // 線索分數至少要這麼多才算演出日期
+    private static final int MAX_CANDIDATES = 35; // 一頁超過這麼多場通常都是行事曆或總整理 整頁不列
 
     // 地點：場館優先 沒有的話才用城市
     private static final Map<String, String> PLACES = new LinkedHashMap<>();
@@ -83,6 +100,53 @@ public class ShowSchedule {
         }
     }
 
+        // 國家：場館和城市都找不到時才用
+    private static final Map<String, String> COUNTRIES = new LinkedHashMap<>();
+    static {
+        String[][] pairs = {
+            // 亞洲
+            {"台灣", "台灣"}, {"臺灣", "台灣"}, {"Taiwan", "台灣"},
+            {"韓國", "韓國"}, {"南韓", "韓國"}, {"Korea", "韓國"},
+            {"日本", "日本"}, {"Japan", "日本"},
+            {"中國", "中國"}, {"China", "中國"},
+            {"泰國", "泰國"}, {"Thailand", "泰國"},
+            {"馬來西亞", "馬來西亞"}, {"Malaysia", "馬來西亞"},
+            {"菲律賓", "菲律賓"}, {"Philippines", "菲律賓"},
+            {"新加坡", "新加坡"}, {"Singapore", "新加坡"},
+            {"印尼", "印尼"}, {"Indonesia", "印尼"},
+            {"越南", "越南"}, {"Vietnam", "越南"},
+            {"印度", "印度"}, {"India", "印度"},
+            {"阿聯酋", "阿聯酋"}, {"United Arab Emirates", "阿聯酋"},
+            // 北美
+            {"美國", "美國"}, {"United States", "美國"},
+            {"加拿大", "加拿大"}, {"Canada", "加拿大"},
+            // 歐洲
+            {"英國", "英國"}, {"United Kingdom", "英國"}, {"England", "英國"},
+            {"愛爾蘭", "愛爾蘭"}, {"Ireland", "愛爾蘭"},
+            {"法國", "法國"}, {"France", "法國"},
+            {"德國", "德國"}, {"Germany", "德國"},
+            {"荷蘭", "荷蘭"}, {"Netherlands", "荷蘭"},
+            {"比利時", "比利時"}, {"Belgium", "比利時"},
+            {"西班牙", "西班牙"}, {"Spain", "西班牙"},
+            {"葡萄牙", "葡萄牙"}, {"Portugal", "葡萄牙"},
+            {"義大利", "義大利"}, {"Italy", "義大利"},
+            {"奧地利", "奧地利"}, {"Austria", "奧地利"},
+            {"瑞士", "瑞士"}, {"Switzerland", "瑞士"},
+            {"捷克", "捷克"}, {"Czech", "捷克"},
+            {"波蘭", "波蘭"}, {"Poland", "波蘭"},
+            {"瑞典", "瑞典"}, {"Sweden", "瑞典"},
+            {"丹麥", "丹麥"}, {"Denmark", "丹麥"},
+            // 南美
+            {"巴西", "巴西"}, {"Brazil", "巴西"},
+            // 大洋洲
+            {"澳洲", "澳洲"}, {"澳大利亞", "澳洲"}, {"Australia", "澳洲"},
+            {"紐西蘭", "紐西蘭"}, {"New Zealand", "紐西蘭"}
+        };
+        for (String[] p : pairs) {
+            COUNTRIES.put(p[0].toLowerCase(), p[1]);
+        }
+    }
+
     private static final int MAX_SHOWS = 15; // 每個網站最多列幾場
 
     public static List<Show> extract(String text) {
@@ -94,16 +158,15 @@ public class ShowSchedule {
         List<int[]> hits = new ArrayList<>(); // {位置, 年(沒寫為 0), 月, 日}
         Matcher m = FULL_DATE.matcher(all);
         while (m.find()) {
-            hits.add(new int[] { m.start(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)) });
-        }
+            hits.add(new int[] { m.start(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), m.end() });        }
         m = MONTH_DAY.matcher(all);
         while (m.find()) {
-            hits.add(new int[] { m.start(), 0, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)) });
-        }
+            hits.add(new int[] { m.start(), 0, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.end() });        }
         hits.sort((x, y) -> Integer.compare(x[0], y[0]));
 
         List<LocalDate> dates = new ArrayList<>();
         List<Integer> positions = new ArrayList<>();
+        List<Integer> dateEnds = new ArrayList<>(); 
         List<Integer> windowEnds = new ArrayList<>(); // 往後找地點時，最多找到下一個日期之前
         LocalDate last = null; // 前一個日期，用來推算「1月3日」這種沒寫年份的日期是哪一年
         for (int i = 0; i < hits.size(); i++) {
@@ -120,9 +183,10 @@ public class ShowSchedule {
             }
             if (d == null) continue;
             last = d;
-            if (isShowDate(all, h[0])) {
+            if (!isExcludedBefore(lower, h[0])) {
                 dates.add(d);
                 positions.add(h[0]);
+                dateEnds.add(h[4]);
                 windowEnds.add(i + 1 < hits.size() ? hits.get(i + 1)[0] : all.length());
             }
         }
@@ -134,6 +198,8 @@ public class ShowSchedule {
             // 只要一年前到兩年後之間的日期，排除版權年份或很久以前的新聞
             if (d.isBefore(today.minusYears(1)) || d.isAfter(today.plusYears(2))) continue;
             String place = findPlace(lower, positions.get(i), windowEnds.get(i));
+            // 日期附近的線索不夠，就不當成演出日期
+            if (showScore(lower, positions.get(i), dateEnds.get(i), windowEnds.get(i), place) < MIN_SCORE) continue;
             unique.putIfAbsent(d + "|" + place, new Show(d, place));
         }
 
@@ -148,16 +214,26 @@ public class ShowSchedule {
             shows.add(s);
         }
 
+        // 場次多到不合理多半是行事曆或很多藝人的總整理，整頁都不列，避免列出別人的場次
+        if (shows.size() > MAX_CANDIDATES) {
+            return new ArrayList<>();
+        }
         shows.sort((a, b) -> a.date.compareTo(b.date));
         return shows.size() > MAX_SHOWS ? shows.subList(0, MAX_SHOWS) : shows;
     }
 
-    // 找日期附近、離日期最近的地點：先找日期後面（到下一個日期為止，最多 60 字），找不到再找前面 40 字
+    // 找日期附近的地點：先找場館和城市，都找不到才找國家
     private static String findPlace(String lower, int pos, int nextDatePos) {
+        String place = nearest(PLACES, lower, pos, nextDatePos);
+        return place.isEmpty() ? nearest(COUNTRIES, lower, pos, nextDatePos) : place;
+    }
+
+    // 在 dict 裡找離日期最近的名稱：先找日期後面（到下一個日期為止，最多 60 字），找不到再找前面 40 字
+    private static String nearest(Map<String, String> dict, String lower, int pos, int nextDatePos) {
         String after = lower.substring(pos, Math.min(nextDatePos, pos + 60));
         String bestAfter = "";
         int bestIdx = Integer.MAX_VALUE, bestLen = 0;
-        for (Map.Entry<String, String> e : PLACES.entrySet()) {
+        for (Map.Entry<String, String> e : dict.entrySet()) {
             int idx = after.indexOf(e.getKey());
             // 位置越前面越好；同一個位置時取比較長的名稱（「臺北小巨蛋」優先於「臺北」）
             if (idx >= 0 && (idx < bestIdx || (idx == bestIdx && e.getKey().length() > bestLen))) {
@@ -169,7 +245,7 @@ public class ShowSchedule {
         String before = lower.substring(Math.max(0, pos - 40), pos);
         String bestBefore = "";
         int bestEnd = -1;
-        for (Map.Entry<String, String> e : PLACES.entrySet()) {
+        for (Map.Entry<String, String> e : dict.entrySet()) {
             int idx = before.lastIndexOf(e.getKey());
             if (idx < 0) continue;
             int end = idx + e.getKey().length(); // 越靠近日期越好；結尾相同時取比較長的名稱
@@ -180,9 +256,48 @@ public class ShowSchedule {
         return bestBefore;
     }
 
-    private static boolean isShowDate(String text, int pos) {
-        String before = text.substring(Math.max(0, pos - 12), pos);
-        return !NOT_SHOW_DATE.matcher(before).find();
+        // 日期前面 12 個字內有「開賣、生日、記者…」等字 -> 不是演出日
+    private static boolean isExcludedBefore(String lower, int pos) {
+        String before = lower.substring(Math.max(0, pos - 30), pos);
+        return NOT_SHOW_BEFORE.matcher(before).find();
+    }
+
+    // 文字中第一個出現的地點（場館或城市）的位置，沒有就回傳 -1
+    private static int firstPlaceIndex(String lowerText) {
+        int first = -1;
+            for (Map<String, String> dict : List.of(PLACES, COUNTRIES)) {
+                for (String key : dict.keySet()) {
+                    int idx = lowerText.indexOf(key);
+                    if (idx >= 0 && (first < 0 || idx < first)) first = idx;
+            }
+        }
+        return first;
+    }
+
+    // 幫一個日期打分數：附近線索越多，越像真的演出日期。回傳 -1 代表一定不是
+    //   場館 +3、城市 +2、演出時間（19:30）+2、星期（（六））+1、演出相關字 +2
+    private static int showScore(String lower, int pos, int end, int nextDatePos, String place) {
+        // 日期後面 12 個字內（到下一個日期為止）緊接著「開賣、報導…」，而且在出現地點之前 -> 不是演出日
+        // （「2027/1/5 12:00 開賣」會排除；「2027/2/14 臺北小巨蛋 售票…」地點在前面，會保留）
+        String near = lower.substring(end, Math.max(end, Math.min(nextDatePos, end + 12)));
+        Matcher bad = NOT_SHOW_AFTER.matcher(near);
+        if (bad.find()) {
+            int placeIdx = firstPlaceIndex(near);
+            if (placeIdx < 0 || bad.start() < placeIdx) return -1;
+        }
+
+        int score = 0;
+        if (COUNTRIES.containsValue(place)) {
+            score += 1;                                       
+        } else if (!place.isEmpty()) {
+            score += VENUE_HINT.matcher(place.toLowerCase()).find() ? 3 : 2; // 場館 3、城市 2
+        }
+        String after = lower.substring(end, Math.max(end, Math.min(nextDatePos, end + 15)));
+        if (SHOW_TIME.matcher(after).find()) score += 2;
+        if (WEEKDAY.matcher(after.substring(0, Math.min(after.length(), 6))).find()) score += 1;
+        String before = lower.substring(Math.max(0, pos - 20), pos);
+        if (SHOW_WORDS.matcher(before).find() || SHOW_WORDS.matcher(after).find()) score += 2;
+        return score;
     }
 
     private static LocalDate toDate(int y, int mo, int d) {
