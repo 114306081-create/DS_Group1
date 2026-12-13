@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import com.example.demo.model.Keywords;
 import com.example.demo.model.WordCounter;
 import com.example.demo.model.WebPage;
+import com.example.demo.model.ShowSchedule;
 import com.example.demo.model.WebTree;
 
 @Service
@@ -112,7 +113,7 @@ public class SearchEngineService {
     private List<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
         List<WebTree> trees = new ArrayList<>();
         try {
-            String concertQuery = queryBase + " 演唱會 concert ticket 售票 2026 2027";
+            String concertQuery = queryBase + " 演唱會 售票 2026 2027";
             System.out.println("送出搜尋 -> " + concertQuery);
 
             // 第 3 點：改用 searchWithSnippets，抓不到網頁時才有摘要可以評分
@@ -312,6 +313,11 @@ public class SearchEngineService {
             }
             for (String stop : chinese_stop_words) {
                 if (newTerm.contains(stop)) { skip = true; break; }
+            }
+            // 包含地名的詞（「台北場」「高雄巨蛋」「seoul」）不用：拿去第二輪搜尋會把結果帶到別的城市
+            if (!skip && ShowSchedule.containsPlace(newTerm)) {
+                System.out.println("Stage 4 略過含地名的詞 -> " + newTerm);
+                skip = true;
             }
             if (skip) continue;
 

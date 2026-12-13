@@ -138,6 +138,8 @@
 /* 搜尋結果上方的「系統推測」場次區塊 */
   .guess { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 10px;
            padding: 14px 18px; margin-bottom: 16px; }
+  .guess.none { border-left-color: var(--line); }
+  .guess.none p { font-size: 14px; color: var(--brown); }
   .guess h3 { font-size: 15px; color: var(--brown); margin-bottom: 8px; }
   .guess ul { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--brown); }
   .guess li::before { content: "●"; color: var(--accent); font-size: 10px; margin-right: 8px; vertical-align: 2px; }
@@ -237,7 +239,10 @@ function guessShows(items) {
 }
 function renderGuess(items) {
   const list = guessShows(items);
-  if (!list.length) return '';
+  if (!list.length) {
+    return '<div class="guess none"><h3>系統推測：</h3><p>這位歌手近期似乎沒有舉行演唱會</p>' +
+           '<div class="note">搜尋結果中沒有找到被多個網站提到的演出日期，可以看看下面的網站確認</div></div>';
+  }
   const today = new Date(); today.setHours(0, 0, 0, 0);
   return '<div class="guess"><h3>系統推測：</h3><ul>' + list.map(s => {
     const [y, m, d] = s.date.split('-').map(Number);

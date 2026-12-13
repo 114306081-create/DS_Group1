@@ -184,6 +184,26 @@ public class ShowSchedule {
 
     private static final int MAX_SHOWS = 15; // 每個網站最多列幾場
 
+    // 這個詞是不是地名，或包含地名（場館、城市、國家，中英文都算），給 Stage 4 萃取關鍵字時排除用
+    //   中文：「台北小巨蛋」「台北場」「北小巨」這種包含地名、或是地名一部分的詞都算
+    //   英文：要整個單字相同才算（避免「rome」把「romeo」也排除）
+    public static boolean containsPlace(String term) {
+        String t = term.toLowerCase().trim();
+        if (t.length() < 2) return false;
+        for (Map<String, String> dict : List.of(PLACES, COUNTRIES)) {
+            for (Map.Entry<String, String> e : dict.entrySet()) {
+                for (String name : new String[] { e.getKey(), e.getValue().toLowerCase() }) {
+                    if (name.matches("[a-z0-9 .'&-]+")) {
+                        if ((" " + t + " ").contains(" " + name + " ") || (" " + name + " ").contains(" " + t + " ")) return true;
+                    } else if (t.contains(name) || name.contains(t)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     public static List<Show> extract(String text) {
         String all = text == null ? "" : text;
         String lower = all.toLowerCase();
