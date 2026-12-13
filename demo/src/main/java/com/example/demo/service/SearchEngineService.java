@@ -113,7 +113,7 @@ public class SearchEngineService {
     private List<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
         List<WebTree> trees = new ArrayList<>();
         try {
-            String concertQuery = queryBase + " 演唱會 售票 2026 2027";
+            String concertQuery = queryBase + " 演唱會 售票 tour concert 2026 2027";
             System.out.println("送出搜尋 -> " + concertQuery);
 
             // 第 3 點：改用 searchWithSnippets，抓不到網頁時才有摘要可以評分
@@ -182,7 +182,7 @@ public class SearchEngineService {
 
     // 標題像「總整理、懶人包、12月演唱會、2027 下半年演唱會…」
     private static final Pattern ROUNDUP_TITLE = Pattern.compile(
-            "整理|懶人包|一覽|整理|清單|行事曆|月曆|大全|盤點|彙整|合集|列表|時間表|卡司|陣容|必看|推薦|更新"
+            "整理|懶人包|一覽|整理|清單|行事曆|月曆|大全|盤點|彙整|合集|列表|時間表|卡司|陣容|必看|推薦|更新|持續|持續更新"
             + "|上半年|下半年|年度|\\d{1,2}\\s*月\\s*(份)?\\s*演唱會|20\\d{2}\\s*(年)?\\s*演唱會"
             + "|concerts? in|concert calendar|tour dates 20|lineup|line-up");
     // 網址像列表頁：/calendar、/events、/category/、/tag/…

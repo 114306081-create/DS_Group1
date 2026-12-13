@@ -58,11 +58,11 @@ public class ShowSchedule {
 
     // 日期前面出現這些字：開賣日、發文日、生日、發行日…，不是演出日
     private static final Pattern NOT_SHOW_BEFORE = Pattern.compile(
-            "開賣|售票|優先|訂票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|會員|membership"
+            "全面|中午|開賣|售票|優先|訂票|預售|預購|購票|搶票|登記|抽選|開搶|發布|發佈|更新|刊登|上架|截止|公告|記者|出生|生日|出道|發行|上映|播出|退票|會員|membership"
             + EN_SALE_WORDS);
     // 日期後面緊接著這些字 也不是演出日
     private static final Pattern NOT_SHOW_AFTER = Pattern.compile(
-            "開賣|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership"
+            "起|全面|中午|開賣|優先|率先|起售|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|首波|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership"
             + EN_SALE_WORDS);
 
     // 加分線索：日期附近有這些，才比較像真的演出日期
@@ -99,15 +99,20 @@ public class ShowSchedule {
 
             // 城市英文
             {"Taipei", "台北"}, {"New Taipei", "新北"}, {"Taoyuan", "桃園"}, {"Hsinchu", "新竹"},
-            {"Taichung", "台中"}, {"Tainan", "台南"}, {"Kaohsiung", "高雄"},
-            {"Seoul", "首爾"}, {"Tokyo", "東京"}, {"Osaka", "大阪"}, {"Nagoya", "名古屋"}, {"Fukuoka", "福岡"},
+            {"Taichung", "台中"}, {"Tainan", "台南"}, {"Kaohsiung", "高雄"}, {"Seoul", "首爾"}, {"Busan", "釜山"},
+            {"Tokyo", "東京"}, {"Osaka", "大阪"}, {"Nagoya", "名古屋"}, {"Fukuoka", "福岡"},
             {"Hong Kong", "香港"}, {"Macau", "澳門"}, {"Macao", "澳門"}, {"Singapore", "新加坡"}, {"Bangkok", "曼谷"},
-            {"Kuala Lumpur", "吉隆坡"}, {"Manila", "馬尼拉"}, {"Shanghai", "上海"}, {"Beijing", "北京"},
+            {"Kuala Lumpur", "吉隆坡"}, {"Manila", "馬尼拉"}, {"Jakarta", "雅加達"}, {"Hanoi", "河內"}, {"Ho Chi Minh City", "胡志明市"},
+            {"Shanghai", "上海"}, {"Beijing", "北京"}, { "Guangzhou", "廣州"}, {"Shenzhen", "深圳"}, {"Chengdu", "成都"},
+            {"Xi'an", "西安"}, {"Hangzhou", "杭州"},
             // 美國
             {"New York", "紐約"}, {"Los Angeles", "洛杉磯"}, {"Las Vegas", "拉斯維加斯"}, {"Chicago", "芝加哥"},
             {"San Francisco", "舊金山"}, {"Boston", "波士頓"}, {"Seattle", "西雅圖"}, {"Atlanta", "亞特蘭大"},
             {"Houston", "休士頓"}, {"Dallas", "達拉斯"}, {"Miami", "邁阿密"}, {"Philadelphia", "費城"},
-            {"Nashville", "納許維爾"}, {"Minneapolis", "明尼亞波利斯"},
+            {"Nashville", "納許維爾"}, {"Minneapolis", "明尼亞波利斯"}, {"Washington", "華盛頓特區"},
+            {"Denver", "丹佛"}, {"Phoenix", "鳳凰城"}, { "Orlando", "奧蘭多"}, {"Portland", "波特蘭"},
+            {"San Diego", "聖地牙哥"}, {"Detroit", "底特律"}, {"Baltimore", "巴爾的摩"}, {"New Orleans", "新奧爾良"},
+            {"Salt Lake City", "鹽湖城"},
             // 加拿大
             {"Toronto", "多倫多"}, {"Vancouver", "溫哥華"}, {"Montreal", "蒙特婁"},
             {"Calgary", "卡加利"}, {"Ottawa", "渥太華"}, {"Edmonton", "埃德蒙頓"},
@@ -125,7 +130,13 @@ public class ShowSchedule {
             {"Bogotá", "波哥大"}, {"Bogota", "波哥大"}, {"Caracas", "加拉加斯"},
             //大洋洲
             {"Sydney", "雪梨"}, {"Melbourne", "墨爾本"}, {"Auckland", "奧克蘭"}, {"Brisbane", "布里斯本"},
-            { "Perth", "珀斯"}, {"Wellington", "威靈頓"}, {"Adelaide", "阿德萊德"}, {"Christchurch", "基督城"}
+            { "Perth", "珀斯"}, {"Wellington", "威靈頓"}, {"Adelaide", "阿德萊德"}, {"Christchurch", "基督城"},
+
+            //城市韓文
+            {"서울", "首爾"}, {"부산", "釜山"}, {"대구", "大邱"}, {"인천", "仁川"}, {"광주", "光州"},
+            {"대전", "大田"}, {"울산", "蔚山"}, {"수원", "水原"}, {"창원", "昌原"}, {"성남", "城南"},
+            {"고양", "高陽"}, {"용인", "龍仁"}, {"청주", "淸州"}, {"전주", "全州"}, {"천안", "天安"},
+            {"포항", "浦項"}, {"제주", "濟州"}
         };
         for (String[] p : pairs) {
             PLACES.put(p[0].toLowerCase(), p[1]);
@@ -311,6 +322,8 @@ public class ShowSchedule {
             LocalDate d = dates.get(i);
             // 只要一年前到兩年後之間的日期，排除版權年份或很久以前的新聞
             if (d.isBefore(today.minusYears(1)) || d.getYear() > today.getYear() + 1) continue;
+            // 日期前後 NEAR_CHARS 個字內就出現「開賣、售票、截止…」-> 一定不是演出日（不管附近有沒有地點）
+            if (saleWordRightNextTo(lower, positions.get(i), dateEnds.get(i))) continue;
             // 日期「後面」（到下一個日期之前）就有地點 -> 這是一筆「日期 + 場地」的場次，
             // 前面的售票字是上一筆或按鈕的文字，不算；後面沒有地點，前面又離售票字最近，才當成開賣日
             String afterText = lower.substring(dateEnds.get(i), Math.min(windowEnds.get(i), dateEnds.get(i) + 60));
@@ -374,6 +387,20 @@ public class ShowSchedule {
             }
         }
         return bestBefore;
+    }
+
+    // 日期前後幾個字內出現 NOT_SHOW_BEFORE / NOT_SHOW_AFTER 的字，通常不是演出日
+    private static final int NEAR_CHARS = 3;
+
+    // 「售票：12/25」「會員 12/25」：字的結尾離日期開頭 NEAR_CHARS 個字以內
+    // 「12/25 中午12:00」「12月25日（五）開賣」：字的開頭離日期結尾 NEAR_CHARS 個字以內
+    private static boolean saleWordRightNextTo(String lower, int pos, int end) {
+        Matcher b = NOT_SHOW_BEFORE.matcher(lower.substring(Math.max(0, pos - 30), pos));
+        while (b.find()) {
+            if (b.regionEnd() - b.end() <= NEAR_CHARS) return true;
+        }
+        Matcher a = NOT_SHOW_AFTER.matcher(lower.substring(end, Math.min(lower.length(), end + NEAR_CHARS + 12)));
+        return a.find() && a.start() <= NEAR_CHARS;
     }
 
     // 看日期前面 20 個字：離日期最近的是「售票、記者…」這類字，就不是演出日；
