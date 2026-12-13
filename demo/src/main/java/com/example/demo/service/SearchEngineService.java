@@ -112,7 +112,7 @@ public class SearchEngineService {
     private List<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
         List<WebTree> trees = new ArrayList<>();
         try {
-            String concertQuery = queryBase + " 演唱會 售票 2026 2027";
+            String concertQuery = queryBase + " 演唱會 concert ticket 售票 2026 2027";
             System.out.println("送出搜尋 -> " + concertQuery);
 
             // 第 3 點：改用 searchWithSnippets，抓不到網頁時才有摘要可以評分

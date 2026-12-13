@@ -102,24 +102,30 @@ public class ShowSchedule {
             {"Taichung", "台中"}, {"Tainan", "台南"}, {"Kaohsiung", "高雄"},
             {"Seoul", "首爾"}, {"Tokyo", "東京"}, {"Osaka", "大阪"}, {"Nagoya", "名古屋"}, {"Fukuoka", "福岡"},
             {"Hong Kong", "香港"}, {"Macau", "澳門"}, {"Macao", "澳門"}, {"Singapore", "新加坡"}, {"Bangkok", "曼谷"},
-            {"Kuala Lumpur", "吉隆坡"}, {"Shanghai", "上海"}, {"Beijing", "北京"},
+            {"Kuala Lumpur", "吉隆坡"}, {"Manila", "馬尼拉"}, {"Shanghai", "上海"}, {"Beijing", "北京"},
             // 美國
             {"New York", "紐約"}, {"Los Angeles", "洛杉磯"}, {"Las Vegas", "拉斯維加斯"}, {"Chicago", "芝加哥"},
             {"San Francisco", "舊金山"}, {"Boston", "波士頓"}, {"Seattle", "西雅圖"}, {"Atlanta", "亞特蘭大"},
             {"Houston", "休士頓"}, {"Dallas", "達拉斯"}, {"Miami", "邁阿密"}, {"Philadelphia", "費城"},
-            {"Nashville", "納許維爾"},
+            {"Nashville", "納許維爾"}, {"Minneapolis", "明尼亞波利斯"},
             // 加拿大
             {"Toronto", "多倫多"}, {"Vancouver", "溫哥華"}, {"Montreal", "蒙特婁"},
+            {"Calgary", "卡加利"}, {"Ottawa", "渥太華"}, {"Edmonton", "埃德蒙頓"},
             // 歐洲
-            {"London", "倫敦"}, {"Manchester", "曼徹斯特"}, {"Dublin", "都柏林"}, {"Paris", "巴黎"},
-            {"Berlin", "柏林"}, {"Munich", "慕尼黑"}, {"Amsterdam", "阿姆斯特丹"}, {"Brussels", "布魯塞爾"},
+            {"London", "倫敦"}, {"Manchester", "曼徹斯特"}, {"Dublin", "都柏林"}, {"Edinburgh", "愛丁堡"}, {"Paris", "巴黎"},
+            {"Berlin", "柏林"}, {"Munich", "慕尼黑"}, {"Hamburg", "漢堡"}, {"Amsterdam", "阿姆斯特丹"}, {"Brussels", "布魯塞爾"},
             {"Madrid", "馬德里"}, {"Barcelona", "巴塞隆納"}, {"Lisbon", "里斯本"}, {"Milan", "米蘭"},
             {"Rome", "羅馬"}, {"Vienna", "維也納"}, {"Zurich", "蘇黎世"}, {"Prague", "布拉格"},
             {"Warsaw", "華沙"}, {"Stockholm", "斯德哥爾摩"}, {"Copenhagen", "哥本哈根"},
+            { "Oslo", "奧斯陸"}, {"Helsinki", "赫爾辛基"}, {"Reykjavik", "雷克雅維克"},
+            {"Budapest", "布達佩斯"}, {"Athens", "雅典"}, {"Istanbul", "伊斯坦堡"},
             // 南美
             {"São Paulo", "聖保羅"}, {"Sao Paulo", "聖保羅"}, {"Rio de Janeiro", "里約熱內盧"},
+            { "Buenos Aires", "布宜諾斯艾利斯"}, {"Santiago", "聖地牙哥"}, {"Lima", "利馬"},
+            {"Bogotá", "波哥大"}, {"Bogota", "波哥大"}, {"Caracas", "加拉加斯"},
             //大洋洲
             {"Sydney", "雪梨"}, {"Melbourne", "墨爾本"}, {"Auckland", "奧克蘭"}, {"Brisbane", "布里斯本"},
+            { "Perth", "珀斯"}, {"Wellington", "威靈頓"}, {"Adelaide", "阿德萊德"}, {"Christchurch", "基督城"}
         };
         for (String[] p : pairs) {
             PLACES.put(p[0].toLowerCase(), p[1]);
