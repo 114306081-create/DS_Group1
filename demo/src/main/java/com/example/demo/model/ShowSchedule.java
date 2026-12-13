@@ -28,9 +28,22 @@ public class ShowSchedule {
     // 2026/12/20、2026-12-20、2026.12.20、2026年12月20日
     private static final Pattern FULL_DATE =
             Pattern.compile("(20\\d{2})\\s*[年/.\\-]\\s*(\\d{1,2})\\s*[月/.\\-]\\s*(\\d{1,2})");
-    // 12月20日（沒寫年份）
-    private static final Pattern MONTH_DAY =
-            Pattern.compile("(?<![\\d年/.\\-])(\\d{1,2})\\s*月\\s*(\\d{1,2})\\s*[日號]");
+    // 12月20日（沒寫年份）；「12月12、13日」這種後面接著下一天的，第一天可以沒有「日」
+    private static final Pattern MONTH_DAY = Pattern.compile(
+            "(?<![\\d年/.\\-])(\\d{1,2})\\s*月\\s*(\\d{1,2})(?:\\s*[日號]|(?=\\s*(?:[、,，&~～〜\\-–—]|和|與|及|跟|至|到)\\s*\\d))");
+
+    // 同一個月連續寫好幾天：「12、13日」「12日與13日」「12-14日」「Dec 12 & 13」「Dec 12-13」
+    // 每次往後抓一天：分隔符號 + 日（後面不能接「月、/、:」，那是另一個完整日期或時間）
+    private static final Pattern NEXT_DAY = Pattern.compile(
+            "(?:\\s*[日號])?\\s*([、,，&~～〜\\-–—]|以及|和|與|及|跟|至|到|and|to)\\s*(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)"
+            + "(?!\\s*[月/.:：\\-]\\s*\\d)(?:\\s*[日號]|(?![\\p{IsHan}a-z]))");
+    // 這些分隔符號代表「範圍」：12-14日 = 12、13、14 日
+    private static final Pattern RANGE_SEP = Pattern.compile("[~～〜\\-–—]|至|到|to");
+    // 兩個日期中間只有分隔符號（「3月12日、3月13日」）
+    private static final Pattern JUST_SEP = Pattern.compile(
+            "\\s*[日號]?\\s*(?:\\(.{1,3}\\)|（.{1,3}）)?\\s*([、,，&~～〜\\-–—/]|以及|和|與|及|跟|至|到|and|to)?\\s*");
+    // 「Dec 12-13, 2027」：連續日期後面才寫年份
+    private static final Pattern YEAR_AFTER = Pattern.compile("^,?\\s*(20\\d{2})(?!\\d)");
 
     // 英文日期：Feb 14, 2027／February 14／Sat, Feb 14（月份在前）
     private static final Pattern EN_MONTH_DAY = Pattern.compile(
@@ -160,6 +173,9 @@ public class ShowSchedule {
         }
     }
 
+    // 沒寫年份的日期，最多只推算到今天之後幾個月（12 月時 = 明年 8 月中以前；8 月以後的算今年）
+    private static final int MAX_MONTHS_AHEAD = 8;
+
     private static final int MAX_SHOWS = 15; // 每個網站最多列幾場
 
     public static List<Show> extract(String text) {
@@ -194,10 +210,48 @@ public class ShowSchedule {
         }
         hits = noOverlap;
 
+        // 「12、13日」「Dec 12-14」：把同一個月接著寫的日子也加進來，和第一天共用同一段文字
+        //（共用同一個地點、同樣的分數，才不會因為第二天沒寫地點而被刪掉）
+        List<List<Integer>> sameMonthDays = new ArrayList<>();
+        for (int i = 0; i < hits.size(); i++) {
+            int[] h = hits.get(i);
+            int limit = i + 1 < hits.size() ? hits.get(i + 1)[0] : all.length();
+            List<Integer> days = new ArrayList<>();
+            days.add(h[3]);
+            Matcher nx = NEXT_DAY.matcher(lower).region(h[4], limit);
+            while (nx.lookingAt()) {
+                int prev = days.get(days.size() - 1), day = Integer.parseInt(nx.group(2));
+                if (day <= prev || day - h[3] > 7) break;          // 只接受往後 7 天內（避免把「3位」「20歲」當成日期）
+                if (RANGE_SEP.matcher(nx.group(1)).matches()) {
+                    for (int dd = prev + 1; dd <= day; dd++) days.add(dd);   // 12-14 -> 13、14
+                } else {
+                    days.add(day);
+                }
+                h[4] = nx.end();
+                nx.region(h[4], limit);
+            }
+            Matcher ya = YEAR_AFTER.matcher(lower.substring(h[4], Math.min(limit, h[4] + 8)));
+            if (h[1] == 0 && days.size() > 1 && ya.find()) {
+                h[1] = Integer.parseInt(ya.group(1));
+                h[4] += ya.end();
+            }
+            sameMonthDays.add(days);
+        }
+
+        // 往後找地點的範圍：到下一個日期為止。但「3月12日、3月13日 臺北小巨蛋」這種
+        // 兩個日期中間只有「、和與」的，地點寫在最後面，所以範圍延伸到下一組日期為止
+        int[] win = new int[hits.size()];
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (i + 1 >= hits.size()) { win[i] = all.length(); continue; }
+            String between = lower.substring(hits.get(i)[4], hits.get(i + 1)[0]);
+            win[i] = JUST_SEP.matcher(between).matches() ? win[i + 1] : hits.get(i + 1)[0];
+        }
+
         List<LocalDate> dates = new ArrayList<>();
         List<Integer> positions = new ArrayList<>();
         List<Integer> dateEnds = new ArrayList<>(); 
         List<Integer> windowEnds = new ArrayList<>(); // 往後找地點時，最多找到下一個日期之前
+        int pageYear = pageYear(all, today);   // 整個網頁最常出現的年份
         LocalDate last = null;   // 前一個日期，用來推算「1月3日」這種沒寫年份的日期是哪一年
         int lastPos = -1;        // 前一個日期在文字中的位置
         for (int i = 0; i < hits.size(); i++) {
@@ -206,15 +260,23 @@ public class ShowSchedule {
             if (h[1] != 0) {
                 d = toDate(h[1], h[2], h[3]);
             } else {
-                d = guessYear(all, h[0], h[2], h[3], last, lastPos, today);
+                d = guessYear(all, h[0], h[2], h[3], last, lastPos, pageYear, today);
+                d = matchWeekday(d, weekdayNear(lower, h[0], h[4]), today);
+                // 推算出來的日期離今天超過 MAX_MONTHS_AHEAD 個月 -> 那麼久以後的場次通常還沒公布，改回前一年
+                if (d != null && d.isAfter(today.plusMonths(MAX_MONTHS_AHEAD))) d = d.minusYears(1);
             }
             if (d == null) continue;
             last = d;
             lastPos = h[0];
-            dates.add(d);
-            positions.add(h[0]);
-            dateEnds.add(h[4]);
-            windowEnds.add(i + 1 < hits.size() ? hits.get(i + 1)[0] : all.length());
+            // 第一天和接著寫的每一天（「12、13日」的 13 日），用同一段文字判斷
+            for (int day : sameMonthDays.get(i)) {
+                LocalDate dd = toDate(d.getYear(), d.getMonthValue(), day);
+                if (dd == null) continue;
+                dates.add(dd);
+                positions.add(h[0]);
+                dateEnds.add(h[4]);
+                windowEnds.add(win[i]);
+            }
         }
 
         // 每個日期配上離它最近的地點，同一天同一個地點只留一筆
@@ -349,15 +411,37 @@ public class ShowSchedule {
         return score;
     }
 
-    // 單獨寫出來的年份，例如「2026 巡迴演唱會」「2026年 演出場次」，不含「2026年12月20日」這種完整日期裡的年份
-    private static final Pattern LONE_YEAR = Pattern.compile("(?<!\\d)(20\\d{2})(?!\\d)(?!\\s*[年/.\\-]\\s*\\d)");
+    // 單獨寫出來的年份，例如「2026 巡迴演唱會」「2026年 演出場次」。不算：
+    //   「2026年12月20日」完整日期裡的年份、「2026-2027」這種範圍（分不出是哪一年）、「© 2027」「Copyright 2027」版權年份
+    private static final Pattern LONE_YEAR = Pattern.compile(
+            "(?i)(?<!\\d)(?<![\\-~～至到]\\s{0,2})(?<!(?:©|copyright)\\s{0,2})(20\\d{2})(?!\\d)(?!\\s*[年/.\\-~～至到]\\s*\\d)");
+
+    // 整個網頁最常出現的年份（只看去年、今年、明年），沒有就回傳 0
+    private static int pageYear(String text, LocalDate today) {
+        Map<Integer, Integer> count = new LinkedHashMap<>();
+        for (Pattern p : List.of(LONE_YEAR, FULL_DATE)) {
+            Matcher m = p.matcher(text);
+            while (m.find()) {
+                int y = Integer.parseInt(m.group(1));
+                if (Math.abs(y - today.getYear()) <= 1) count.merge(y, 1, Integer::sum);
+            }
+        }
+        int best = 0, bestCount = 0;
+        for (Map.Entry<Integer, Integer> e : count.entrySet()) {
+            int y = e.getKey(), c = e.getValue();
+            // 次數一樣時選今年（例如 2026 和 2027 各出現 2 次）
+            if (c > bestCount || (c == bestCount && y == today.getYear())) { best = y; bestCount = c; }
+        }
+        return best;
+    }
 
     // 推算沒寫年份的日期（「9月20日」「Sep 20」）是哪一年，依序：
     //   1. 日期前面 100 字內有單獨寫出的年份，而且比前一個日期更靠近 -> 用那個年份
     //   2. 有前一個日期 -> 用它的年份；只有「12月 -> 1月」這種明顯跨年才 +1 年
-    //   3. 都沒有 -> 選離今天最近的那一年（12 月看到「1月3日」是明年，看到「9月20日」是今年）
+    //   3. 整個網頁最常出現的年份（例如標題「aespa 2026 台北演唱會」）
+    //   4. 都沒有 -> 選離今天最近的那一年（12 月看到「1月3日」是明年，看到「9月20日」是今年）
     private static LocalDate guessYear(String text, int pos, int month, int day,
-                                       LocalDate last, int lastPos, LocalDate today) {
+                                       LocalDate last, int lastPos, int pageYear, LocalDate today) {
         Matcher y = LONE_YEAR.matcher(text.substring(Math.max(0, pos - 100), pos));
         int yearPos = -1, year = 0;
         while (y.find()) { yearPos = Math.max(0, pos - 100) + y.start(); year = Integer.parseInt(y.group(1)); }
@@ -372,6 +456,10 @@ public class ShowSchedule {
             return d;
         }
 
+        if (pageYear != 0) {
+            return toDate(pageYear, month, day);
+        }
+
         LocalDate best = null;
         for (int yr = today.getYear() - 1; yr <= today.getYear() + 1; yr++) {
             LocalDate d = toDate(yr, month, day);
@@ -381,6 +469,41 @@ public class ShowSchedule {
             }
         }
         return best;
+    }
+
+    // 日期旁邊寫的星期：「9月20日（日）」「9/20 週六」「Sat, Sep 20」「Sep 20 (Sat)」，回傳 1(一)~7(日)，沒有就回傳 0
+    private static final Pattern WEEKDAY_AFTER = Pattern.compile(
+            "^\\s*[日號]?\\s*[（(]?\\s*(?:週|周|星期|禮拜)?\\s*([一二三四五六日天])(?=\\s*[）)、,，\\s])"
+            + "|^\\s*[日號]?\\s*(?:週|周|星期|禮拜)([一二三四五六日天])"
+            + "|^\\s*,?\\s*[（(]?\\s*(mon|tue|wed|thu|fri|sat|sun)[a-z]*\\b");
+    private static final Pattern WEEKDAY_BEFORE = Pattern.compile("\\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?\\s*$");
+    private static int weekdayNear(String lower, int pos, int end) {
+        Matcher a = WEEKDAY_AFTER.matcher(lower.substring(end, Math.min(lower.length(), end + 8)));
+        if (a.find()) {
+            String w = a.group(1) != null ? a.group(1) : a.group(2) != null ? a.group(2) : a.group(3);
+            return weekdayNumber(w);
+        }
+        Matcher b = WEEKDAY_BEFORE.matcher(lower.substring(Math.max(0, pos - 12), pos));
+        return b.find() ? weekdayNumber(b.group(1)) : 0;
+    }
+    private static int weekdayNumber(String w) {
+        int zh = "一二三四五六日".indexOf(w.equals("天") ? "日" : w);
+        if (zh >= 0) return zh + 1;
+        return List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun").indexOf(w) + 1;
+    }
+
+    // 沒寫年份的日期旁邊有寫星期，就用星期來確認年份：
+    // 例如「9月20日（日）」：2026/9/20 是星期日、2027/9/20 是星期一 -> 一定是 2026
+    private static LocalDate matchWeekday(LocalDate d, int weekday, LocalDate today) {
+        if (d == null || weekday == 0 || d.getDayOfWeek().getValue() == weekday) return d;
+        for (int diff : new int[] { -1, 1 }) {
+            LocalDate other = toDate(d.getYear() + diff, d.getMonthValue(), d.getDayOfMonth());
+            if (other != null && other.getDayOfWeek().getValue() == weekday
+                    && Math.abs(other.getYear() - today.getYear()) <= 1) {
+                return other;
+            }
+        }
+        return d;   // 前後一年都對不上，可能是星期寫錯，維持原本的推算
     }
 
     private static LocalDate toDate(int y, int mo, int d) {

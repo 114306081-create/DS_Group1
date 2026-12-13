@@ -176,9 +176,9 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // 網站分類
-const OFFICIAL = ['tixcraft.com', 'kktix.com', 'kktix.cc', 'ibon.com.tw', 'livenation.com', 'livenation.com.tw'];
+const OFFICIAL = ['tixcraft.com', 'kktix.com', 'kktix.cc', 'ibon.com.tw', 'livenation.com', 'livenation.com.tw', 'livenation.hk', 'livenation.my', 'ticketmaster.com', 'livenation.asia'];
 const SOCIAL = ['facebook.com','instagram.com','threads.net','threads.com','twitter.com','x.com','youtube.com','youtu.be','tiktok.com','dcard.tw','ptt.cc','weibo.com','line.me','bilibili.com'];
-const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com','cosmopolitan.com','storm.mg', 'cool-style.com.tw'];
+const NEWS = ['udn.com','ltn.com.tw','chinatimes.com','ettoday.net','setn.com','tvbs.com.tw','cna.com.tw','nownews.com','pts.org.tw','ctee.com.tw','thenewslens.com','news.yahoo.com','tw.news.yahoo.com' ,'juksy.com','cosmopolitan.com','storm.mg', 'cool-style.com.tw', 'ctinews.com', 'stars.udn.com', 'cna.com.tw', 'elle.com', 'harpersbazaar.com', 'hk01.com', 'tw.news.yahoo.com', 'news.tvbs.com.tw'];
 const TYPES = { official: '售票網', news: '新聞', social: '社群', other: '其他' };
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } }
 const inList = (h, list) => list.some(d => h === d || h.endsWith('.' + d));
