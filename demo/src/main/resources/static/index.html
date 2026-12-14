@@ -210,7 +210,7 @@ function showLoading() {
 function stopLoading() { timers.forEach(clearTimeout); timers = []; }
 
 // 系統推測：同一個日期至少被 MIN_SITES 個不同網站提到，才列進「系統推測」區塊
-const MIN_SITES = 5;
+const MIN_SITES = 3;
 function guessShows(items) {
   const byDate = {};   // 日期 -> { sites: 提到這天的網站, places: 各地點被提到幾次 }
   items.forEach(it => (it.shows || []).forEach(s => {

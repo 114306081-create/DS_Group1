@@ -28,6 +28,10 @@ public class ShowSchedule {
     // 2026/12/20、2026-12-20、2026.12.20、2026年12月20日
     private static final Pattern FULL_DATE =
             Pattern.compile("(20\\d{2})\\s*[年/.\\-]\\s*(\\d{1,2})\\s*[月/.\\-]\\s*(\\d{1,2})");
+    // 美式日期 MM/DD/YY、MM/DD/YYYY：12/15/26、12-15-2026、1.9.27（三段要用同一種符號）
+    // 第一段大於 12（例如 15/12/26）代表是歐式 DD/MM/YY，會自動對調
+    private static final Pattern US_DATE = Pattern.compile(
+            "(?<![\\d/.\\-])(\\d{1,2})([/.\\-])(\\d{1,2})\\2(20\\d{2}|\\d{2})(?![\\d/.\\-])");
     // 12月20日（沒寫年份）；「12月12、13日」這種後面接著下一天的，第一天可以沒有「日」
     private static final Pattern MONTH_DAY = Pattern.compile(
             "(?<![\\d年/.\\-])(\\d{1,2})\\s*月\\s*(\\d{1,2})(?:\\s*[日號]|(?=\\s*(?:[、,，&~～〜\\-–—]|和|與|及|跟|至|到)\\s*\\d))");
@@ -62,7 +66,7 @@ public class ShowSchedule {
             + EN_SALE_WORDS);
     // 日期後面緊接著這些字 也不是演出日
     private static final Pattern NOT_SHOW_AFTER = Pattern.compile(
-            "起|全面|中午|上午|開賣|優先|率先|起售|發售|推出|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|首波|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership"
+            "起|全面|接續|中午|上午|開賣|優先|率先|起售|發售|推出|開搶|開放購票|售票|截止|為止|之前|報導|日電|發行|首波|上映|播出|出生|生日|出道|公布|宣布|更新|退票|抽選|登記|membership"
             + EN_SALE_WORDS);
 
     // 加分線索：日期附近有這些，才比較像真的演出日期
@@ -112,12 +116,23 @@ public class ShowSchedule {
             {"Nashville", "納許維爾"}, {"Minneapolis", "明尼亞波利斯"}, {"Washington", "華盛頓特區"},
             {"Denver", "丹佛"}, {"Phoenix", "鳳凰城"}, { "Orlando", "奧蘭多"}, {"Portland", "波特蘭"},
             {"San Diego", "聖地牙哥"}, {"Detroit", "底特律"}, {"Baltimore", "巴爾的摩"}, {"New Orleans", "新奧爾良"},
-            {"Salt Lake City", "鹽湖城"},
+            {"Salt Lake City", "鹽湖城"}, {"Inglewood", "英格爾伍德"}, {"Brooklyn", "布魯克林"}, {"Santa Clara", "聖塔克拉拉"},
+            {"San Jose", "聖荷西"}, {"Santa Ana", "聖安娜"}, {"Anaheim", "安納罕"},
+            {"Sacramento", "沙加緬度"}, {"Oakland", "奧克蘭"}, {"St. Louis", "聖路易斯"}, {"Cleveland", "克里夫蘭"},
+            {"Pittsburgh", "匹茲堡"}, {"Columbus", "哥倫布"}, {"Indianapolis", "印第安納波利斯"}, {"Arlington", "阿靈頓"}, {"Tampa", "坦帕"}, {"Charlotte", "夏洛特"}, {"Cincinnati", "辛辛那提"},
+            {"Kansas", "堪薩斯市"}, {"Milwaukee", "密爾瓦基"}, {"Raleigh", "羅利"}, {"Virginia Beach", "維吉尼亞海灘"},
+            {"Oklahoma", "奧克拉荷馬市"}, {"Louisville", "路易斯維爾"}, {"Memphis", "孟菲斯"}, {"Richmond", "里士滿"},
+            {"Buffalo", "布法羅"}, {"Newark", "紐瓦克"}, {"Orlando", "奧蘭多"}, {"Providence", "普羅維登斯"}, {"Honolulu", "檀香山"}, {"Birmingham", "伯明翰"}, {"Rochester", "羅徹斯特"}, {"Des Moines", "得梅因"}, {"Madison", "麥迪遜"},
+            {"Fresno", "弗雷斯諾"}, {"Spokane", "斯波坎"}, {"Boise", "博伊西"}, {"Wichita", "威奇托"}, {"Tulsa", "塔爾薩"},
+            {"Colorado Springs", "科羅拉多泉"}, {"Omaha", "奧馬哈"}, {"Albuquerque", "阿爾伯克基"}, {"Tucson", "圖森"},
+            {"Fayetteville", "費耶特維爾"}, {"Anchorage", "安克雷奇"}, {"Baton Rouge", "巴吞魯日"}, {"East Rutherford", "東拉瑟福德"},
+            {"Hartford", "哈特福德"}, {"Little Rock", "小石城"}, {"Wilmington", "威明頓"}, {"Augusta", "奧古斯塔"}, {"Bakersfield", "貝克斯菲爾德"},
             // 加拿大
             {"Toronto", "多倫多"}, {"Vancouver", "溫哥華"}, {"Montreal", "蒙特婁"},
             {"Calgary", "卡加利"}, {"Ottawa", "渥太華"}, {"Edmonton", "埃德蒙頓"},
+            {"Oakland", "奧克蘭"}, {"Winnipeg", "溫尼伯"}, {"Quebec", "魁北克"},
             // 歐洲
-            {"London", "倫敦"}, {"Manchester", "曼徹斯特"}, {"Dublin", "都柏林"}, {"Edinburgh", "愛丁堡"}, {"Paris", "巴黎"},
+            {"London", "倫敦"}, {"Cardiff", "卡迪夫"}, {"Manchester", "曼徹斯特"}, {"Dublin", "都柏林"}, {"Edinburgh", "愛丁堡"}, {"Paris", "巴黎"},
             {"Berlin", "柏林"}, {"Munich", "慕尼黑"}, {"Hamburg", "漢堡"}, {"Amsterdam", "阿姆斯特丹"}, {"Brussels", "布魯塞爾"},
             {"Madrid", "馬德里"}, {"Barcelona", "巴塞隆納"}, {"Lisbon", "里斯本"}, {"Milan", "米蘭"},
             {"Rome", "羅馬"}, {"Vienna", "維也納"}, {"Zurich", "蘇黎世"}, {"Prague", "布拉格"},
@@ -225,6 +240,14 @@ public class ShowSchedule {
         Matcher m = FULL_DATE.matcher(all);
         while (m.find()) {
             hits.add(new int[] { m.start(), Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)), m.end() });        }
+        m = US_DATE.matcher(all);
+        while (m.find()) {
+            int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(3));
+            int year = m.group(4).length() == 2 ? 2000 + Integer.parseInt(m.group(4)) : Integer.parseInt(m.group(4));
+            int month = a, day = b;
+            if (a > 12 && b <= 12) { month = b; day = a; }   // 15/12/26 -> 12 月 15 日
+            hits.add(new int[] { m.start(), year, month, day, m.end() });
+        }
         m = MONTH_DAY.matcher(all);
         while (m.find()) {
             hits.add(new int[] { m.start(), 0, Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), m.end() });        }
