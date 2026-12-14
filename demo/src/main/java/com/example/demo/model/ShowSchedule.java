@@ -45,14 +45,14 @@ public class ShowSchedule {
     // 「Dec 12-13, 2027」：連續日期後面才寫年份
     private static final Pattern YEAR_AFTER = Pattern.compile("^,?\\s*(20\\d{2})(?!\\d)");
 
-    // 英文日期：Feb 14, 2027／February 14／Sat, Feb 14（月份在前）
+    // 英文日期：Feb 14, 2027／February 14／Sat, Feb 14／Dec152026（月份在前，中間可以沒有空格）
     private static final Pattern EN_MONTH_DAY = Pattern.compile(
-            "\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s*(20\\d{2})\\b)?");
-    // 英文日期：14 March 2027／14 Feb（日在前）
+            "\\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s*(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s*(20\\d{2}))?(?!\\d)");
+    // 英文日期：14 March 2027／14 Feb／15Dec2026（日在前，中間可以沒有空格）
     private static final Pattern EN_DAY_MONTH = Pattern.compile(
-            "\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?(?:,?\\s*(20\\d{2})\\b)?");
+            "\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?(?:,?\\s*(20\\d{2}))?(?!\\d)");
     private static final String MONTHS = "janfebmaraprmayjunjulaugsepoctnovdec";
-
+    
     // 英文的售票說法
     private static final String EN_SALE_WORDS = "|presale|pre-sale|on sale|onsale|ticket sale|general sale";
 
@@ -76,7 +76,7 @@ public class ShowSchedule {
             "巨蛋|體育|中心|球場|展覽館|館|zepp|legacy|dome|arena|stadium|hall|garden|center|centre|theatre|theater|amphitheater|pavilion|the o2");
 
     private static final int MIN_SCORE = 3;       // 線索分數至少要這麼多才算演出日期
-    private static final int MAX_CANDIDATES = 35; // 一頁超過這麼多場通常都是行事曆或總整理 整頁不列
+    private static final int MAX_CANDIDATES = 100; // 一頁超過這麼多場通常都是行事曆或總整理 整頁不列
 
     // 地點：場館優先 沒有的話才用城市
     private static final Map<String, String> PLACES = new LinkedHashMap<>();
