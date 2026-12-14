@@ -12,8 +12,8 @@ public class WebPage {
     public String snippet = "";         // Tavily 提供的內容摘要，抓不到網頁時當備案
     public boolean fetchFailed = false; // 是否無法讀取網頁內容
 
-    private static final int TITLE_BOOST = 3;   // 出現在 <title> 的關鍵字加權倍數
-    private static final int HEADING_BOOST = 2; // 出現在 <h1>~<h3> 的關鍵字加權倍數
+    private static final int title_boost = 3;   // 出現在 <title> 的關鍵字加權倍數
+    private static final int heading_boost = 2; // 出現在 <h1>~<h3> 的關鍵字加權倍數
 
     public WebPage(String url, String name) {
         this(url, name, "");
@@ -49,7 +49,7 @@ public class WebPage {
             int bodyCount = Math.min(WordCounter.countIn(text.body, keyword.name), negative ? 2 : 10);
             int titleCount = Math.min(WordCounter.countIn(text.title, keyword.name), negative ? 1 : 2);
             int headingCount = Math.min(WordCounter.countIn(text.headings, keyword.name), negative ? 1 : 3);
-            rawscore += (bodyCount + titleCount * TITLE_BOOST + headingCount * HEADING_BOOST) * keyword.weight;
+            rawscore += (bodyCount + titleCount * title_boost + headingCount * heading_boost) * keyword.weight;
         }
 
         int totalWords = this.content.length();
