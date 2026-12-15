@@ -182,9 +182,10 @@ public class SearchEngineService {
 
     // 標題像「總整理、懶人包、12月演唱會、2027 下半年演唱會…」
     private static final Pattern ROUNDUP_TITLE = Pattern.compile(
-            "整理|懶人包|一覽|整理|清單|行事曆|月曆|大全|盤點|彙整|合集|列表|時間表|卡司|陣容|必看|推薦|更新|持續|持續更新"
+            "整理|懶人包|一覽|整理|清單|行事曆|月曆|大全|盤點|彙整|合集|列表|時間表|卡司|陣容|必看|推薦|更新|持續|持續更新|一次看"
             + "|上半年|下半年|年度|\\d{1,2}\\s*月\\s*(份)?\\s*演唱會|20\\d{2}\\s*(年)?\\s*演唱會"
             + "|concerts? in|concert calendar|tour dates 20|lineup|line-up");
+    private static final Pattern BANNED_TITLE = Pattern.compile("持續更新|行事曆|行事曆|華語|歌手|2016|2017|2018|2019|2020|2021|2022|2023|2024|2025");
     // 網址像列表頁：/calendar、/events、/category/、/tag/…
     private static final Pattern LISTING_URL = Pattern.compile(
             "/(calendar|events|event-list|concerts|list|schedule|archive|search)/?($|\\?)|/(category|categories|tag|tags)/");
@@ -195,6 +196,10 @@ public class SearchEngineService {
         String title = page.name == null ? "" : page.name;
         String content = page.content == null ? "" : page.content.toLowerCase();
         boolean titleHasArtist = containsAllTokens(title, artist);
+    if (BANNED_TITLE.matcher(title.toLowerCase()).find()) {
+            System.out.println("排除（標題有禁用詞）-> " + title);
+            return 0.0;
+        }    
 
         // 規則 1：標題像總整理，而且標題沒有這位藝人 -> 排除
         // （「aespa 台北演唱會懶人包」標題有藝人，是專門介紹這場的，會保留）

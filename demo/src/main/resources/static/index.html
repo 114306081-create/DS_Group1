@@ -221,6 +221,17 @@ function stopLoading() { timers.forEach(clearTimeout); timers = []; }
 
 // 系統推測：同一個日期至少被 MIN_SITES 個不同網站提到，才列進「系統推測」區塊
 const MIN_SITES = 3;
+
+// 台灣的場館和城市（要跟 ShowSchedule.java 的 PLACES 右邊的中文名稱一樣）
+const TAIWAN_PLACES = new Set([
+  '臺北小巨蛋', '臺北大巨蛋', '臺北流行音樂中心', '南港展覽館', '林口體育館', '新莊體育館', 'Legacy Taipei',
+  'Legacy TERA', 'Legacy Taichung', '桃園國際棒球場', '臺中洲際棒球場', 'ZEPP New Taipei', '高雄巨蛋', '高雄國家體育場', '高雄流行音樂中心',
+  '台北', '新北', '桃園', '新竹', '台中', '台南', '高雄', '台灣'
+]);
+
+// 有台灣場次時，比台灣最多次的日期低於 ALL_RATIO (.6) 個網站的場次全部拿掉（不分國內外、有沒有地點）
+const ALL_RATIO = 0.6;
+
 function guessShows(items) {
   const byDate = {};   // 日期 -> { sites: 提到這天的網站, places: 各地點被提到幾次 }
   items.forEach(it => (it.shows || []).forEach(s => {
@@ -245,8 +256,15 @@ function guessShows(items) {
         .sort((a, b) => b[1] - a[1] || b[0].length - a[0].length)[0]?.[0] || '';
       return { date, place, count: g.sites.size };
     })
+    .filter((s, _, list) => {
+      const tw = list.filter(x => TAIWAN_PLACES.has(x.place));
+      if (!tw.length) return true;                       // 沒有台灣場次就不處理
+      const top = Math.max(...tw.map(x => x.count));     // 台灣場次最多被幾個網站提到
+            return s.count >= top * ALL_RATIO;                 // 不到台灣最多次的 6 成就拿掉
+    })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
+
 function renderGuess(items) {
   const list = guessShows(items);
   if (!list.length) {
