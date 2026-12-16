@@ -113,7 +113,12 @@ public class SearchEngineService {
     private List<WebTree> runStage3Analysis(String queryBase, ArrayList<Keywords> keywords) {
         List<WebTree> trees = new ArrayList<>();
         try {
-            String concertQuery = queryBase + " 演唱會 售票 concert 2026 2027";
+            // 搜尋年份跟著今天走：10 月以後只搜明年，否則今年＋明年
+            java.time.LocalDate now = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+            String years = now.getMonthValue() >= 10
+                    ? String.valueOf(now.getYear() + 1)
+                    : now.getYear() + " " + (now.getYear() + 1);
+            String concertQuery = queryBase + " 演唱會 售票 concert " + years;
             System.out.println("送出搜尋 -> " + concertQuery);
 
             // 第 3 點：改用 searchWithSnippets，抓不到網頁時才有摘要可以評分
@@ -122,7 +127,8 @@ public class SearchEngineService {
 
             // 補搜：只在官方售票平台內搜尋（一般搜尋常撈不到官售頁），網址去重後併入
             List<String> officialDomains = new ArrayList<>(OFFICIAL_TICKET_DOMAINS);
-            List<Hit> officialHits = tavilySearchService.searchInDomains(queryBase + " 售票", officialDomains);
+            String nextYear = String.valueOf(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei")).getYear() + 1);
+            List<Hit> officialHits = tavilySearchService.searchInDomains(queryBase + " " + nextYear + " 演唱會 售票", officialDomains);
             if (officialHits.isEmpty()) {
                 // 帶地名查不到時，放寬成只用藝人名再查一次
                 String artistOnly = queryBase.trim().split("\\s+")[0];
@@ -195,10 +201,24 @@ public class SearchEngineService {
         List<WebTree> official = new ArrayList<>();
         List<WebTree> others = new ArrayList<>();
         for (WebTree t : sorted) {
-            if (isOfficialTicketing(t.root.webPage.url)) official.add(t); else others.add(t);
+            // 已結束的官售頁不往前推，避免過期場次排第一
+            if (isOfficialTicketing(t.root.webPage.url) && t.timeliness >= 0) official.add(t); else others.add(t);
         }
         official.addAll(others);
         return official;
+    }
+
+    // 用 ShowSchedule 從頁面擷取場次：1 = 有未來場次，-1 = 場次全部已結束，0 = 找不到場次
+    private int timeliness(WebTree tree) {
+        WebPage page = tree.root.webPage;
+        String text = (page.name == null ? "" : page.name) + " " + page.content + " " + page.snippet;
+        List<ShowSchedule.Show> shows = ShowSchedule.extract(text);
+        if (shows.isEmpty()) return 0;
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        for (ShowSchedule.Show show : shows) {
+            if (!show.date.isBefore(today)) return 1;
+        }
+        return -1;
     }
 
         // 必須提到歌手、不是多藝人綜合整理網站，而且分數大於 0 (取分規則)
@@ -206,6 +226,12 @@ public class SearchEngineService {
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : trees) {
             tree.penaltyFactor = roundupFactor(tree, artist);
+            tree.timeliness = timeliness(tree);
+            if (tree.timeliness < 0) {
+                tree.penaltyFactor *= 0.2;   // 頁面上的場次全部已經結束
+            } else if (tree.timeliness > 0) {
+                tree.penaltyFactor *= 1.5;   // 有即將舉行的場次
+            }
             boolean official = isOfficialTicketing(tree.root.webPage.url);
             // 官方售票頁讀不到全文、分數偏低，只要有提到藝人且沒被排除就保留
             double minScore = official ? 0 : 150;
@@ -398,7 +424,7 @@ public class SearchEngineService {
     // 關鍵字權重表（包含過期年份扣分機制）
     private ArrayList<Keywords> initDefaultKeywords() {
         ArrayList<Keywords> keywords = new ArrayList<>();
-        addBatch(keywords, 10.0, "2026", "2027");
+        addTimeKeywords(keywords);
         addBatch(keywords, 50.0, "售票時間", "開賣", "預售", "購票", "票價", "座位圖", "實名制",
              "加場", "場次", "演出日期", "演出時間", "演出地點", "主辦單位", "VIP區", "身障席");
         // 售票平台
@@ -407,10 +433,7 @@ public class SearchEngineService {
         addBatch(keywords, 30.0, "臺北小巨蛋", "台北小巨蛋", "臺北大巨蛋", "台北大巨蛋", "高雄巨蛋", "高雄國家體育場", "dome", "arena", "stadium");
         // 演唱會
         addBatch(keywords, 10.0, "演唱會", "巡迴", "見面會", "world tour", "tour", "concert", "fanmeeting", "tickets");
-        addBatch(keywords, -60.0, "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018", "2017", "2016");
         addBatch(keywords, -40.0, "演出結束");
-        addBatch(keywords, -20.0, "2026年1月", "2026年2月", "2026年3月", "2026年4月", "2026年5月",
-             "2026年6月", "2026年7月", "2026年8月", "2026年9月", "2026年10月");
 
         // 次相關
         addBatch(keywords, -20.0, "專輯", "歌詞", "單曲", "新歌", "排行榜");
@@ -418,6 +441,28 @@ public class SearchEngineService {
         // 完全不相關
         addBatch(keywords, -100.0, "訂房", "住宿", "飯店", "民宿", "機票", "優惠碼", "折扣碼", "緋聞", "八卦");
         return keywords;
+    }
+
+    // 依「今天」動態產生年份 / 月份權重，不寫死年份：
+    //   明年        -> +30（最可能是即將開唱的場次）
+    //   今年        -> 上半年 +10、下半年 0、10 月以後 -10（年底時今年的場次多半已結束）
+    //   今年已過的月份 -> -20（例如今天 12 月，「2026年3月」扣分）
+    //   往年（10 年內） -> -60
+    private void addTimeKeywords(List<Keywords> keywords) {
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        int y = today.getYear();
+        int m = today.getMonthValue();
+
+        addBatch(keywords, 30.0, String.valueOf(y + 1));
+        double thisYear = m <= 6 ? 10.0 : (m <= 9 ? 0.0 : -10.0);
+        if (thisYear != 0) addBatch(keywords, thisYear, String.valueOf(y));
+
+        for (int past = 1; past < m; past++) {
+            addBatch(keywords, -20.0, y + "年" + past + "月");
+        }
+        for (int old = y - 10; old < y; old++) {
+            addBatch(keywords, -60.0, String.valueOf(old));
+        }
     }
 
     private void addBatch(List<Keywords> list, double weight, String... words) {

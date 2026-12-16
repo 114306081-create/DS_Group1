@@ -70,7 +70,7 @@ public class TavilySearchService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", query);
-        body.put("max_results", includeDomains == null ? 20 : 10);
+        body.put("max_results", 20);
         // 排除不相關的網站（旅遊訂房、社群、影音等）。tixcraft.com 已移出清單：
         // 官方售票網站即使無法爬取，也會改用 Tavily 摘要評分並保留
         if (includeDomains != null) {
