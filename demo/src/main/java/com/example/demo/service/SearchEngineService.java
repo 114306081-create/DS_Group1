@@ -121,8 +121,14 @@ public class SearchEngineService {
             System.out.println("Tavily 搜尋到 " + hits.size() + " 個網站");
 
             // 補搜：只在官方售票平台內搜尋（一般搜尋常撈不到官售頁），網址去重後併入
-            List<Hit> officialHits = tavilySearchService.searchInDomains(
-                    queryBase + " 售票", new ArrayList<>(OFFICIAL_TICKET_DOMAINS));
+            List<String> officialDomains = new ArrayList<>(OFFICIAL_TICKET_DOMAINS);
+            List<Hit> officialHits = tavilySearchService.searchInDomains(queryBase + " 售票", officialDomains);
+            if (officialHits.isEmpty()) {
+                // 帶地名查不到時，放寬成只用藝人名再查一次
+                String artistOnly = queryBase.trim().split("\\s+")[0];
+                officialHits = tavilySearchService.searchInDomains(artistOnly + " 演唱會", officialDomains);
+            }
+            for (Hit h : officialHits) System.out.println("  官方售票平台命中 -> " + h.url);
             Set<String> seenUrls = new java.util.HashSet<>();
             for (Hit h : hits) seenUrls.add(h.url);
             int added = 0;
