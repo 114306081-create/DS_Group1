@@ -59,9 +59,9 @@ public class SearchEngineService {
         String searchBase = loc.isEmpty() ? rawQuery : rawQuery + " " + loc;
 
         ArrayList<Keywords> keywords = initDefaultKeywords();
-        keywords.add(new Keywords(rawQuery, 200.0));
+        keywords.add(new Keywords(rawQuery, 100.0, true));   // B：藝人名只看有沒有出現
         if (!loc.isEmpty()) {
-            keywords.add(new Keywords(loc, 80.0));
+            keywords.add(new Keywords(loc, 50.0, true));
         }
 
         // 第一輪
@@ -213,8 +213,18 @@ public class SearchEngineService {
         WebPage page = tree.root.webPage;
         String text = (page.name == null ? "" : page.name) + " " + page.content + " " + page.snippet;
         List<ShowSchedule.Show> shows = ShowSchedule.extract(text);
-        if (shows.isEmpty()) return 0;
         java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei"));
+        if (shows.isEmpty()) {
+            // 備案：擷取不到場次時，比較「明年」與「往年」年份出現的次數
+            String lower = text.toLowerCase();
+            int y = today.getYear();
+            int next = WordCounter.countIn(lower, String.valueOf(y + 1));
+            int past = 0;
+            for (int old = y - 10; old < y; old++) past += WordCounter.countIn(lower, String.valueOf(old));
+            if (past >= 2 && past > next * 2) return -1;   // 往年明顯比較多 -> 視為過季
+            if (next >= 2 && next >= past) return 1;
+            return 0;
+        }
         for (ShowSchedule.Show show : shows) {
             if (!show.date.isBefore(today)) return 1;
         }
@@ -223,19 +233,26 @@ public class SearchEngineService {
 
         // 必須提到歌手、不是多藝人綜合整理網站，而且分數大於 0 (取分規則)
     private List<WebTree> filterAndSort(List<WebTree> trees, String artist) {
-        List<WebTree> result = new ArrayList<>();
+        List<WebTree> candidates = new ArrayList<>();
+        double best = 0;
         for (WebTree tree : trees) {
             tree.penaltyFactor = roundupFactor(tree, artist);
             tree.timeliness = timeliness(tree);
             if (tree.timeliness < 0) {
-                tree.penaltyFactor *= 0.2;   // 頁面上的場次全部已經結束
+                tree.penaltyFactor *= 0.2;   // 場次全部已經結束（或往年年份明顯較多）
             } else if (tree.timeliness > 0) {
                 tree.penaltyFactor *= 1.5;   // 有即將舉行的場次
             }
-            boolean official = isOfficialTicketing(tree.root.webPage.url);
-            // 官方售票頁讀不到全文、分數偏低，只要有提到藝人且沒被排除就保留
-            double minScore = official ? 0 : 150;
-            if (tree.penaltyFactor > 0 && mentionsArtist(tree, artist) && tree.getFinalSiteScore() > minScore) {
+            if (tree.penaltyFactor > 0 && mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 0) {
+                candidates.add(tree);
+                best = Math.max(best, tree.getFinalSiteScore());
+            }
+        }
+        // C：門檻改成相對值，保留分數 >= 第一名 10% 的網站；官方售票頁只要分數 > 0 就保留
+        double cutoff = best * 0.10;
+        List<WebTree> result = new ArrayList<>();
+        for (WebTree tree : candidates) {
+            if (isOfficialTicketing(tree.root.webPage.url) || tree.getFinalSiteScore() >= cutoff) {
                 result.add(tree);
             }
         }

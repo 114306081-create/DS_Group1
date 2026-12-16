@@ -44,6 +44,13 @@ public class WebPage {
         double rawscore = 0.0;
         
         for (Keywords keyword : keywords) {
+            if (keyword.presenceOnly) {
+                // 內文有出現 +1 倍、標題有出現再 +1 倍，最多 2 倍權重，不因重複次數變大
+                int hits = (WordCounter.countIn(text.body, keyword.name) > 0 ? 1 : 0)
+                         + (WordCounter.countIn(text.title, keyword.name) > 0 ? 1 : 0);
+                rawscore += hits * keyword.weight;
+                continue;
+            }
             boolean negative = keyword.weight < 0;
         // 扣分詞只要出現就扣，但最多算 1~2 次，避免因同一個扣分詞重錄出現扣太多次分
             int bodyCount = Math.min(WordCounter.countIn(text.body, keyword.name), negative ? 2 : 10);
