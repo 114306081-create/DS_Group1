@@ -77,7 +77,7 @@ public class SearchEngineService {
         List<Keywords> relativeKeywords = deriveRelativeKeywords(firstRanked, keywords);
         if (relativeKeywords.isEmpty()) {
             System.out.println("未發現額外高頻關鍵字，直接回傳第一輪結果");
-            return firstRanked;
+            return promoteOfficial(firstRanked);
         }
 
         // 新詞全部拿來計分，但搜尋字串只加最可靠的 1 個
@@ -104,7 +104,7 @@ public class SearchEngineService {
             }
         }
 
-        List<WebTree> finalTrees = filterAndSort(all, rawQuery);
+        List<WebTree> finalTrees = promoteOfficial(filterAndSort(all, rawQuery));
         printFinalResults(finalTrees);
         return finalTrees;
     }
@@ -149,12 +149,50 @@ public class SearchEngineService {
         return trees;
     }
 
+    // ===== 官方售票平台：優先排在前面 =====
+    // 官方售票網常有反爬蟲，只能用摘要評分，分數天生偏低，所以不能只靠關鍵字分數排名
+    private static final Set<String> OFFICIAL_TICKET_DOMAINS = Set.of(
+        "tixcraft.com", "kktix.com", "kktix.cc", "ibon.com.tw", "kham.com.tw",
+        "ticket.com.tw", "udnfunlife.com", "opentix.life", "famiticket.com.tw",
+        "livenation.com", "livenation.com.tw", "livenation.hk", "livenation.my", "livenation.asia",
+        "ticketmaster.com", "ticketmaster.ca", "ticketmaster.co.uk", "ticketmaster.de", "ticketmaster.fr",
+        "ticketmaster.it", "ticketmaster.es", "ticketmaster.com.au", "ticketmaster.sg", "ticketmaster.hk");
+
+    private boolean isOfficialTicketing(String url) {
+        try {
+            String host = new URI(url).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase();
+            if (host.startsWith("www.")) host = host.substring(4);
+            for (String d : OFFICIAL_TICKET_DOMAINS) {
+                if (host.equals(d) || host.endsWith("." + d)) return true;
+            }
+        } catch (Exception e) {
+            // 網址格式錯誤就當作不是官方
+        }
+        return false;
+    }
+
+    // 官方售票頁排前面（各組內部仍依分數由高到低），其餘維持原本順序
+    private List<WebTree> promoteOfficial(List<WebTree> sorted) {
+        List<WebTree> official = new ArrayList<>();
+        List<WebTree> others = new ArrayList<>();
+        for (WebTree t : sorted) {
+            if (isOfficialTicketing(t.root.webPage.url)) official.add(t); else others.add(t);
+        }
+        official.addAll(others);
+        return official;
+    }
+
         // 必須提到歌手、不是多藝人綜合整理網站，而且分數大於 0 (取分規則)
     private List<WebTree> filterAndSort(List<WebTree> trees, String artist) {
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : trees) {
             tree.penaltyFactor = roundupFactor(tree, artist);
-            if (mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 150) {
+            boolean official = isOfficialTicketing(tree.root.webPage.url);
+            // 官方售票頁讀不到全文、分數偏低，只要有提到藝人且沒被排除就保留
+            double minScore = official ? 0 : 150;
+            if (tree.penaltyFactor > 0 && mentionsArtist(tree, artist) && tree.getFinalSiteScore() > minScore) {
                 result.add(tree);
             }
         }
