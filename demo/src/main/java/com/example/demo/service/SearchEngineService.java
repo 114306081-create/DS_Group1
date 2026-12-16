@@ -67,7 +67,7 @@ public class SearchEngineService {
         // 第一輪
         System.out.println("====== 第一輪分析開始 (Stage 3 Initial Search) ======");
         List<WebTree> firstRound = runStage3Analysis(searchBase, keywords);
-        List<WebTree> firstRanked = filterAndSort(firstRound, rawQuery);
+        List<WebTree> firstRanked = filterAndSort(firstRound, rawQuery, loc);
         if (firstRanked.isEmpty()) {
             return firstRanked;
         }
@@ -104,7 +104,7 @@ public class SearchEngineService {
             }
         }
 
-        List<WebTree> finalTrees = promoteOfficial(filterAndSort(all, rawQuery));
+        List<WebTree> finalTrees = promoteOfficial(filterAndSort(all, rawQuery, loc));
         printFinalResults(finalTrees);
         return finalTrees;
     }
@@ -131,7 +131,9 @@ public class SearchEngineService {
             List<Hit> officialHits = tavilySearchService.searchInDomains(queryBase + " " + nextYear + " 演唱會 售票", officialDomains);
             if (officialHits.isEmpty()) {
                 // 帶地名查不到時，放寬成只用藝人名再查一次
-                String artistOnly = queryBase.trim().split("\\s+")[0];
+                // 藝人名取關鍵字表裡的藝人（不能用 split 取第一個字：「Maroon 5」會變成「Maroon」）
+                String artistOnly = queryBase;
+                for (Keywords kw : keywords) { if (kw.presenceOnly && kw.weight >= 100) { artistOnly = kw.name; break; } }
                 officialHits = tavilySearchService.searchInDomains(artistOnly + " 演唱會", officialDomains);
             }
             for (Hit h : officialHits) System.out.println("  官方售票平台命中 -> " + h.url);
@@ -202,7 +204,7 @@ public class SearchEngineService {
         List<WebTree> others = new ArrayList<>();
         for (WebTree t : sorted) {
             // 已結束的官售頁不往前推，避免過期場次排第一
-            if (isOfficialTicketing(t.root.webPage.url) && t.timeliness >= 0) official.add(t); else others.add(t);
+            if (t.officialEvent && t.timeliness >= 0) official.add(t); else others.add(t);
         }
         official.addAll(others);
         return official;
@@ -232,7 +234,7 @@ public class SearchEngineService {
     }
 
         // 必須提到歌手、不是多藝人綜合整理網站，而且分數大於 0 (取分規則)
-    private List<WebTree> filterAndSort(List<WebTree> trees, String artist) {
+    private List<WebTree> filterAndSort(List<WebTree> trees, String artist, String loc) {
         List<WebTree> candidates = new ArrayList<>();
         double best = 0;
         for (WebTree tree : trees) {
@@ -243,16 +245,21 @@ public class SearchEngineService {
             } else if (tree.timeliness > 0) {
                 tree.penaltyFactor *= 1.5;   // 有即將舉行的場次
             }
+            WebPage page = tree.root.webPage;
+            tree.officialEvent = isOfficialTicketing(page.url)
+                    && containsAllTokens(page.name == null ? "" : page.name, artist);
+            // 有輸入地點時，頁面一定要提到這個地點（含別名，例如 首爾 / Seoul / 서울）
+            if (!loc.isEmpty() && !mentionsLocation(tree, loc)) continue;
             if (tree.penaltyFactor > 0 && mentionsArtist(tree, artist) && tree.getFinalSiteScore() > 0) {
                 candidates.add(tree);
                 best = Math.max(best, tree.getFinalSiteScore());
             }
         }
-        // C：門檻改成相對值，保留分數 >= 第一名 10% 的網站；官方售票頁只要分數 > 0 就保留
+        // C：門檻改成相對值，保留分數 >= 第一名 10% 的網站；標題就是這位藝人的官方售票頁只要分數 > 0 就保留
         double cutoff = best * 0.10;
         List<WebTree> result = new ArrayList<>();
         for (WebTree tree : candidates) {
-            if (isOfficialTicketing(tree.root.webPage.url) || tree.getFinalSiteScore() >= cutoff) {
+            if (tree.officialEvent || tree.getFinalSiteScore() >= cutoff) {
                 result.add(tree);
             }
         }
@@ -271,11 +278,23 @@ public class SearchEngineService {
         // 另備一份去掉空白的文字：使用者輸入「icyball冰球樂團」時，網頁寫「icyball 冰球樂團」也算符合
         String compact = lower.replaceAll("\\s+", "");
         for (String token : artist.toLowerCase().split("\\s+")) {
-            if (!token.isEmpty() && !lower.contains(token) && !compact.contains(token)) {
-                return false;
-            }
+            if (token.isEmpty()) continue;
+            // 英數字要整個字符合（IVE 不算 LIVE）；含中文時才允許比對去空白的版本
+            boolean ok = WordCounter.countWord(lower, token) > 0
+                    || (!token.matches("[a-z0-9 .&'-]+") && compact.contains(token));
+            if (!ok) return false;
         }
         return true;
+    }
+
+    private boolean mentionsLocation(WebTree tree, String loc) {
+        WebPage page = tree.root.webPage;
+        String text = ((page.name == null ? "" : page.name) + " " + page.content + " " + page.snippet).toLowerCase();
+        Set<String> aliases = ShowSchedule.placeAliases(loc);
+        for (String a : aliases) {
+            if (WordCounter.countWord(text, a) > 0) return true;
+        }
+        return false;
     }
 
     // ===== 多藝人綜合整理網站的判斷 =====
@@ -317,7 +336,7 @@ public class SearchEngineService {
         // 這位藝人在內文出現幾次
         int artistCount = Integer.MAX_VALUE;
         for (String token : artist.toLowerCase().split("\\s+")) {
-            if (!token.isEmpty()) artistCount = Math.min(artistCount, WordCounter.countIn(content, token));
+            if (!token.isEmpty()) artistCount = Math.min(artistCount, WordCounter.countWord(content, token));
         }
         // 「演唱會、concert」在內文出現幾次
         int concertCount = WordCounter.countIn(content, "演唱會") + WordCounter.countIn(content, "concert");

@@ -80,6 +80,19 @@ public class WordCounter {
         return this.content != null ? this.content : "";
     }
 
+    // 英數字的詞要「整個字」比對：IVE 不能算到 LIVE、GIVE 裡面；中文詞維持子字串比對
+    public static int countWord(String text, String keyword) {
+        if (text == null || text.isEmpty() || keyword == null || keyword.isEmpty()) return 0;
+        String k = keyword.toLowerCase().trim();
+        if (!k.matches("[a-z0-9 .&'-]+")) return countIn(text, k);
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?<![a-z0-9])" + java.util.regex.Pattern.quote(k) + "(?![a-z0-9])")
+                .matcher(text.toLowerCase());
+        int c = 0;
+        while (m.find()) c++;
+        return c;
+    }
+
     public static int countIn(String text, String keyword) {
         if (text == null || text.isEmpty()) return 0;
         String t = text.toLowerCase(), k = keyword.toLowerCase();

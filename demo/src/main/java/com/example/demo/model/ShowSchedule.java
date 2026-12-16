@@ -214,6 +214,20 @@ public class ShowSchedule {
     // 這個詞是不是地名，或包含地名（場館、城市、國家，中英文都算），給 Stage 4 萃取關鍵字時排除用
     //   中文：「台北小巨蛋」「台北場」「北小巨」這種包含地名、或是地名一部分的詞都算
     //   英文：要整個單字相同才算（避免「rome」把「romeo」也排除）
+    // 地點的所有寫法：輸入「首爾」-> 首爾、seoul、서울；輸入「台北」-> 台北、臺北、taipei…
+    public static java.util.Set<String> placeAliases(String loc) {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        if (loc == null || loc.trim().isEmpty()) return out;
+        String l = loc.trim().toLowerCase();
+        out.add(l);
+        String canonical = PLACES.getOrDefault(l, loc.trim());
+        out.add(canonical.toLowerCase());
+        for (Map.Entry<String, String> e : PLACES.entrySet()) {
+            if (e.getValue().equals(canonical)) out.add(e.getKey());
+        }
+        return out;
+    }
+
     public static boolean containsPlace(String term) {
         String t = term.toLowerCase().trim();
         if (t.length() < 2) return false;

@@ -13,7 +13,8 @@ import org.jsoup.select.Elements;
 public class WebTree { // 樹狀結構的根節點
     public WebNode root;
     public double penaltyFactor = 1.0;
-    public int timeliness = 0;         // 1 = 有未來場次，-1 = 場次全部已結束，0 = 不確定 // 分數倍率：判斷為多藝人綜合整理網站時會調低
+    public int timeliness = 0;
+    public boolean officialEvent = false; // 官方售票平台上、而且標題就是這位藝人的活動頁         // 1 = 有未來場次，-1 = 場次全部已結束，0 = 不確定 // 分數倍率：判斷為多藝人綜合整理網站時會調低
 
     // 建立樹狀結構 給定根節點的網頁
     public WebTree(WebPage rootPage) {

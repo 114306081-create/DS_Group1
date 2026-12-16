@@ -46,8 +46,8 @@ public class WebPage {
         for (Keywords keyword : keywords) {
             if (keyword.presenceOnly) {
                 // 內文有出現 +1 倍、標題有出現再 +1 倍，最多 2 倍權重，不因重複次數變大
-                int hits = (WordCounter.countIn(text.body, keyword.name) > 0 ? 1 : 0)
-                         + (WordCounter.countIn(text.title, keyword.name) > 0 ? 1 : 0);
+                int hits = (WordCounter.countWord(text.body, keyword.name) > 0 ? 1 : 0)
+                         + (WordCounter.countWord(text.title, keyword.name) > 0 ? 1 : 0);
                 rawscore += hits * keyword.weight;
                 continue;
             }
