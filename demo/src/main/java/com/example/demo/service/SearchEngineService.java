@@ -117,8 +117,19 @@ public class SearchEngineService {
             System.out.println("送出搜尋 -> " + concertQuery);
 
             // 第 3 點：改用 searchWithSnippets，抓不到網頁時才有摘要可以評分
-            List<Hit> hits = tavilySearchService.searchWithSnippets(concertQuery);
+            List<Hit> hits = new ArrayList<>(tavilySearchService.searchWithSnippets(concertQuery));
             System.out.println("Tavily 搜尋到 " + hits.size() + " 個網站");
+
+            // 補搜：只在官方售票平台內搜尋（一般搜尋常撈不到官售頁），網址去重後併入
+            List<Hit> officialHits = tavilySearchService.searchInDomains(
+                    queryBase + " 售票", new ArrayList<>(OFFICIAL_TICKET_DOMAINS));
+            Set<String> seenUrls = new java.util.HashSet<>();
+            for (Hit h : hits) seenUrls.add(h.url);
+            int added = 0;
+            for (Hit h : officialHits) {
+                if (seenUrls.add(h.url)) { hits.add(h); added++; }
+            }
+            System.out.println("官方售票平台補搜 -> 新增 " + added + " 個網站");
 
             // 同時分析最多 10 個網站，每個網站最多等 15 秒
             ExecutorService pool = Executors.newFixedThreadPool(10);
@@ -153,7 +164,7 @@ public class SearchEngineService {
     // 官方售票網常有反爬蟲，只能用摘要評分，分數天生偏低，所以不能只靠關鍵字分數排名
     private static final Set<String> OFFICIAL_TICKET_DOMAINS = Set.of(
         "tixcraft.com", "kktix.com", "kktix.cc", "ibon.com.tw", "kham.com.tw",
-        "ticket.com.tw", "udnfunlife.com", "opentix.life", "famiticket.com.tw",
+        "ticket.com.tw", "ticketplus.com.tw", "udnfunlife.com", "opentix.life", "famiticket.com.tw",
         "livenation.com", "livenation.com.tw", "livenation.hk", "livenation.my", "livenation.asia",
         "ticketmaster.com", "ticketmaster.ca", "ticketmaster.co.uk", "ticketmaster.de", "ticketmaster.fr",
         "ticketmaster.it", "ticketmaster.es", "ticketmaster.com.au", "ticketmaster.sg", "ticketmaster.hk");
@@ -208,8 +219,10 @@ public class SearchEngineService {
 
     private boolean containsAllTokens(String text, String artist) {
         String lower = text.toLowerCase();
+        // 另備一份去掉空白的文字：使用者輸入「icyball冰球樂團」時，網頁寫「icyball 冰球樂團」也算符合
+        String compact = lower.replaceAll("\\s+", "");
         for (String token : artist.toLowerCase().split("\\s+")) {
-            if (!token.isEmpty() && !lower.contains(token)) {
+            if (!token.isEmpty() && !lower.contains(token) && !compact.contains(token)) {
                 return false;
             }
         }

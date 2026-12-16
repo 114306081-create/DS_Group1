@@ -47,8 +47,17 @@ public class TavilySearchService {
     }
 
     // 新版介面：同時回傳內容摘要，讓無法爬取的網站也能評分
-    @SuppressWarnings("unchecked")
     public List<Hit> searchWithSnippets(String query) {
+        return doSearch(query, null);
+    }
+
+    // 只在指定網域（例如官方售票平台）內搜尋。一般搜尋常撈不到官售頁，所以另外補搜一次
+    public List<Hit> searchInDomains(String query, List<String> includeDomains) {
+        return doSearch(query, includeDomains);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Hit> doSearch(String query, List<String> includeDomains) {
         List<Hit> hits = new ArrayList<>();
 
         if (!enabled) {
@@ -61,10 +70,14 @@ public class TavilySearchService {
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("query", query);
-        body.put("max_results", 20);
+        body.put("max_results", includeDomains == null ? 20 : 10);
         // 排除不相關的網站（旅遊訂房、社群、影音等）。tixcraft.com 已移出清單：
         // 官方售票網站即使無法爬取，也會改用 Tavily 摘要評分並保留
-        body.put("exclude_domains", List.of("pinterest.com", "trip.com", "booking.com", "tripadvisor.com", "youtube.com", "facebook.com", "instagram.com", "baidu.com", "gvm.com.tw", "viagogo.com", "vscinemas.com"));
+        if (includeDomains != null) {
+            body.put("include_domains", includeDomains);
+        } else {
+            body.put("exclude_domains", List.of("pinterest.com", "trip.com", "booking.com", "tripadvisor.com", "youtube.com", "facebook.com", "instagram.com", "baidu.com", "gvm.com.tw", "viagogo.com", "vscinemas.com"));
+        }
 
         HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
 
